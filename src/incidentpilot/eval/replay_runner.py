@@ -139,7 +139,7 @@ def run_evidence_first(
         db_path=db_path,
     )
     with use_tool_context(context):
-        state = build_graph().invoke(
+        state = build_graph(o_approval=False).invoke(
             {"incident_id": incident_id, "alerts_raw": alerts_list, "eval_ts": eval_ts.isoformat()},
             config={"configurable": {"deps": deps}},
         )

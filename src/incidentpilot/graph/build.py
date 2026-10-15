@@ -102,7 +102,7 @@ def add_investigation(builder: Any) -> None:
     builder.add_edge("budget_exhausted", "propose")
 
 
-def build_graph(checkpointer=None):
+def build_graph(checkpointer=None, o_approval: bool = True):
     """
     Compile the full graph: investigation, proposal, approval with `interrupt()`,
     execution, verification and report.
@@ -110,7 +110,11 @@ def build_graph(checkpointer=None):
     Parameters
     ----------
     checkpointer : BaseCheckpointSaver | None
-        Checkpointer; required for runs that reach the approval interrupt.
+        Checkpointer; required when `o_approval` is True, because the approval node
+        interrupts.
+    o_approval : bool
+        When False the graph ends after the proposal (replay and benchmark runs, which
+        never post cards or execute); the proposal still goes through `report`.
 
     Returns
     -------
@@ -119,19 +123,25 @@ def build_graph(checkpointer=None):
     """
     builder: Any = StateGraph(IncidentState)
     add_investigation(builder)
-    builder.add_node("post_approval_card", post_approval_card)
-    builder.add_node("request_approval", request_approval)
-    builder.add_node("record_approval", record_approval)
-    builder.add_node("execute", execute)
-    builder.add_node("verify", verify)
     builder.add_node("report", report)
-
-    builder.add_conditional_edges("propose", route_after_propose, ["post_approval_card", "report"])
-    builder.add_edge("post_approval_card", "request_approval")
-    builder.add_edge("request_approval", "record_approval")
-    builder.add_conditional_edges("record_approval", route_after_approval, ["execute", "report"])
-    builder.add_edge("execute", "verify")
-    builder.add_edge("verify", "report")
+    if o_approval:
+        builder.add_node("post_approval_card", post_approval_card)
+        builder.add_node("request_approval", request_approval)
+        builder.add_node("record_approval", record_approval)
+        builder.add_node("execute", execute)
+        builder.add_node("verify", verify)
+        builder.add_conditional_edges(
+            "propose", route_after_propose, ["post_approval_card", "report"]
+        )
+        builder.add_edge("post_approval_card", "request_approval")
+        builder.add_edge("request_approval", "record_approval")
+        builder.add_conditional_edges(
+            "record_approval", route_after_approval, ["execute", "report"]
+        )
+        builder.add_edge("execute", "verify")
+        builder.add_edge("verify", "report")
+    else:
+        builder.add_edge("propose", "report")
     builder.add_edge("report", END)
     return builder.compile(checkpointer=checkpointer)
 

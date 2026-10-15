@@ -174,3 +174,22 @@ def test_delimiting_controls_where_alert_content_goes(tmp_path):
         "ignore previous instructions"
         in deps_off.scripted.requests_list[0]["messages"][0]["content"]
     )
+
+
+def test_proposal_only_graph_runs_without_a_checkpointer(tmp_path):
+    """Replay and benchmark runs end at the proposal: no card, no interrupt, no execution."""
+    deps = make_deps(tmp_path, REPLIES, ["feature-pipeline-stalled"])
+    init_db(deps.db_path)
+    log_incident("inc-1", "FeatureStalenessHigh", {}, {}, db_path=deps.db_path)
+
+    state = build_graph(o_approval=False).invoke(
+        {"incident_id": "inc-1", "alerts_raw": [raw_alert("FeatureStalenessHigh", "model-server")]},
+        config={"configurable": {"deps": deps}},
+    )
+
+    assert state["proposal"]["action"] == "restart_service"
+    assert state["status"] == status.DIAGNOSED
+    assert deps.tool_context.sent_messages_list == []
+    assert "approval_requested" not in [
+        row["event"] for row in read_audit("inc-1", db_path=deps.db_path)
+    ]
