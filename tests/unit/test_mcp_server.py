@@ -138,13 +138,7 @@ def test_propose_creates_a_card_and_never_executes(mcp_setup):
         "propose_remediation",
         {"incident_id": "inc-1", "action": "restart_service", "params": {"service": "redis"}},
     )
-    proposal_id = (
-        json.loads(result[0][0].text)["proposal_id"] if isinstance(result, tuple) else None
-    )
-    proposal_id = proposal_id or next(
-        json.loads(item.text)["proposal_id"]
-        for item in (result if isinstance(result, list) else result[0])
-    )
+    proposal_id = json.loads(result[0].text)["proposal_id"]
 
     assert get_incident(proposal_id, db_path=db_path)["status"] == status.AWAITING_APPROVAL
     assert executor.calls_list == []

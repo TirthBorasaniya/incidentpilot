@@ -11,7 +11,7 @@ SANDBOX_COMPOSE := docker compose -f docker-compose.yml -f sandbox/compose.sandb
 LINT_TARGETS := src scripts tests sandbox conftest.py
 
 .PHONY: setup lint format test test-integration up down logs clean plan baseline index \
-	sandbox-secrets sandbox-up sandbox-down sandbox-logs check-faults record eval-anchoring eval-recovery
+	sandbox-secrets sandbox-up sandbox-down sandbox-logs check-faults record eval-anchoring eval-recovery mcp mcp-http mcp-list mcp-inspect
 
 # ============= Environment =============
 
@@ -67,6 +67,20 @@ check-faults:
 # records every planned Compose incident for replay; SPLIT=dev or SPLIT=heldout
 record:
 	$(RUN) python scripts/run_live_incidents.py --backend compose $(if $(SPLIT),--split $(SPLIT)) --skip-recorded
+
+# ============= MCP =============
+
+mcp:
+	$(RUN) python -m incidentpilot.mcp_server --transport stdio
+
+mcp-http:
+	$(RUN) python -m incidentpilot.mcp_server --transport streamable-http --port 8765
+
+mcp-list:
+	$(RUN) python scripts/mcp_list_tools.py
+
+mcp-inspect:
+	npx @modelcontextprotocol/inspector $(UV) run --frozen python -m incidentpilot.mcp_server
 
 # ============= Evaluation =============
 
