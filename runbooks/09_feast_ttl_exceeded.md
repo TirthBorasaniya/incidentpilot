@@ -1,3 +1,12 @@
+---
+id: feast-ttl-exceeded
+alerts: [FeatureStalenessHigh]
+root_cause_category: bad_config
+allowed_actions:
+  - action: escalate
+verification_query: 'ml_feature_freshness_seconds > 3600'
+---
+
 # Feast Feature TTL Exceeded
 
 ## Symptoms

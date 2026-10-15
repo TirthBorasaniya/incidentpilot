@@ -1,3 +1,12 @@
+---
+id: throughput-degradation
+alerts: [ServingLatencyHigh]
+root_cause_category: capacity
+allowed_actions:
+  - action: escalate
+verification_query: 'model_serving_p99_latency_seconds > 2.0'
+---
+
 # Model Serving Throughput Degradation
 
 ## Symptoms

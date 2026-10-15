@@ -1,3 +1,12 @@
+---
+id: high-error-rate
+alerts: [ServingErrorRateHigh]
+root_cause_category: data_quality
+allowed_actions:
+  - action: escalate
+verification_query: 'ml_serving_error_rate > 0.05'
+---
+
 # Model Serving High Error Rate
 
 ## Symptoms

@@ -1,3 +1,13 @@
+---
+id: input-schema-violation
+alerts: [ServingErrorRateHigh]
+root_cause_category: data_quality
+allowed_actions:
+  - action: rollback_model
+  - action: escalate
+verification_query: 'ml_serving_error_rate > 0.05'
+---
+
 # Input Schema Violation on Model Server
 
 ## Symptoms

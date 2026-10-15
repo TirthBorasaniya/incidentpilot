@@ -1,3 +1,12 @@
+---
+id: feature-staleness
+alerts: [FeatureStalenessHigh]
+root_cause_category: pipeline_stalled
+allowed_actions:
+  - action: escalate
+verification_query: 'ml_feature_freshness_seconds > 3600'
+---
+
 # Feature Store Staleness Detected
 
 ## Symptoms

@@ -1,3 +1,12 @@
+---
+id: batch-size-misconfigured
+alerts: [ServingLatencyHigh]
+root_cause_category: bad_config
+allowed_actions:
+  - action: escalate
+verification_query: 'model_serving_p99_latency_seconds > 2.0'
+---
+
 # Batch Size Misconfigured for GPU Memory
 
 ## Symptoms

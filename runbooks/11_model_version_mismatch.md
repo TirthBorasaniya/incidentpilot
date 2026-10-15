@@ -1,3 +1,13 @@
+---
+id: model-version-mismatch
+alerts: [ServingErrorRateHigh]
+root_cause_category: bad_deploy
+allowed_actions:
+  - action: rollback_model
+  - action: escalate
+verification_query: 'ml_serving_error_rate > 0.05'
+---
+
 # Model Version Mismatch Between Registry and Server
 
 ## Symptoms

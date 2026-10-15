@@ -1,3 +1,12 @@
+---
+id: gpu-oom
+alerts: [ServingLatencyHigh, ServingErrorRateHigh]
+root_cause_category: resource_limit
+allowed_actions:
+  - action: escalate
+verification_query: 'ml_serving_error_rate > 0.05'
+---
+
 # GPU Out of Memory During Inference
 
 ## Symptoms

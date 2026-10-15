@@ -1,3 +1,12 @@
+---
+id: model-drift
+alerts: [ModelDriftDetected]
+root_cause_category: input_drift
+allowed_actions:
+  - action: escalate
+verification_query: 'max by (service) (sandbox_input_psi) > 0.2'
+---
+
 # Model Drift Detected via PSI
 
 ## Symptoms
@@ -46,3 +55,12 @@
 ## Related Alerts
 - ModelDriftDetected
 - PSIThresholdBreach
+
+## Sandbox signals
+- PSI per request feature is exposed by drift-monitor as `sandbox_input_psi{feature}`.
+  The aggregate check is `max by (service) (sandbox_input_psi) > 0.2`.
+- The traffic distribution shift is visible as `sandbox_traffic_shift_sigma` and in
+  traffic-gen logs as the event "traffic controls changed" with a non-zero `shift_sigma`.
+- Drift is not fixed by restarting a service or rolling back the model. Escalate to the
+  model owner with the drifted features named and their PSI values.
+- Retraining on drifted data must be a human decision; the agent does not trigger it.

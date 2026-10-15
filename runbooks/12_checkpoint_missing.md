@@ -1,3 +1,12 @@
+---
+id: checkpoint-missing
+alerts: [RetrainingJobFailed]
+root_cause_category: bad_config
+allowed_actions:
+  - action: escalate
+verification_query: 'ml_retraining_job_success == 0'
+---
+
 # Training Checkpoint Not Found
 
 ## Symptoms

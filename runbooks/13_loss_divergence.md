@@ -1,3 +1,13 @@
+---
+id: loss-divergence
+alerts: [RetrainingJobFailed]
+root_cause_category: training_instability
+allowed_actions:
+  - action: pause_retraining
+  - action: escalate
+verification_query: 'ml_retraining_job_success == 0'
+---
+
 # Training Loss Divergence Detected
 
 ## Symptoms

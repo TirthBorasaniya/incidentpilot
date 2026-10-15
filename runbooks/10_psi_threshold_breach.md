@@ -1,3 +1,12 @@
+---
+id: psi-threshold-breach
+alerts: [ModelDriftDetected]
+root_cause_category: input_drift
+allowed_actions:
+  - action: escalate
+verification_query: 'model_psi_score > 0.2'
+---
+
 # PSI Threshold Breach on Feature Set
 
 ## Symptoms

@@ -1,0 +1,210 @@
+version: 1
+
+# deterministic evidence templates. `type` is instant or range; range templates use
+# `minutes` and `step_seconds` and end at the incident's pinned evaluation time.
+templates:
+  error_ratio:
+    type: instant
+    description: share of model-server requests that failed over the last minute
+    expr: sum by (service) (rate(sandbox_requests_total{status="error"}[1m])) / sum by (service) (rate(sandbox_requests_total[1m]))
+  error_ratio_trend:
+    type: range
+    minutes: 30
+    step_seconds: 60
+    description: 30-minute trend of the error ratio
+    expr: sum by (service) (rate(sandbox_requests_total{status="error"}[1m])) / sum by (service) (rate(sandbox_requests_total[1m]))
+  errors_by_reason:
+    type: instant
+    description: failed predictions in the last 5 minutes by reason
+    expr: sum by (reason) (increase(sandbox_request_errors_total[5m]))
+  latency_p99:
+    type: instant
+    description: p99 end-to-end request latency in seconds
+    expr: histogram_quantile(0.99, sum by (service, le) (rate(sandbox_request_latency_seconds_bucket[1m])))
+  latency_p99_trend:
+    type: range
+    minutes: 30
+    step_seconds: 60
+    description: 30-minute trend of p99 latency
+    expr: histogram_quantile(0.99, sum by (service, le) (rate(sandbox_request_latency_seconds_bucket[1m])))
+  feature_fetch_p99:
+    type: instant
+    description: p99 latency of Redis feature fetches through Toxiproxy, in seconds
+    expr: histogram_quantile(0.99, sum by (le) (rate(sandbox_feature_fetch_latency_seconds_bucket[1m])))
+  request_rate:
+    type: instant
+    description: requests per second received by model-server
+    expr: sum(rate(sandbox_requests_total[1m]))
+  request_rate_trend:
+    type: range
+    minutes: 30
+    step_seconds: 60
+    description: 30-minute trend of the request rate
+    expr: sum(rate(sandbox_requests_total[1m]))
+  in_flight:
+    type: instant
+    description: requests admitted or queued in model-server
+    expr: sum(sandbox_requests_in_flight)
+  model_version:
+    type: instant
+    description: model version served by each replica
+    expr: sandbox_model_version
+  model_version_changes:
+    type: instant
+    description: number of model version changes in the last 30 minutes
+    expr: max(changes(sandbox_model_version[30m]))
+  feature_age:
+    type: instant
+    description: seconds since the feature store was last refreshed
+    expr: time() - max by (service) (sandbox_feature_store_last_update_timestamp_seconds)
+  feature_refresh_errors:
+    type: instant
+    description: failed feature refreshes in the last 10 minutes
+    expr: sum(increase(sandbox_feature_refresh_total{status="error"}[10m]))
+  targets_up:
+    type: instant
+    description: scrape health of every sandbox job
+    expr: up
+  redis_up:
+    type: instant
+    description: whether Redis answers the exporter
+    expr: redis_up
+  retrain_last_success:
+    type: instant
+    description: 1 when the last retraining run succeeded
+    expr: sandbox_retrain_last_run_success
+  retrain_failures:
+    type: instant
+    description: failed retraining runs in the last 30 minutes
+    expr: sum(increase(sandbox_retrain_runs_total{status="failed"}[30m]))
+  retrain_paused:
+    type: instant
+    description: 1 when retraining is paused
+    expr: sandbox_retrain_paused
+  input_psi:
+    type: instant
+    description: PSI of each request feature against the reference
+    expr: sandbox_input_psi
+  input_psi_trend:
+    type: range
+    minutes: 30
+    step_seconds: 60
+    description: 30-minute trend of the maximum PSI
+    expr: max(sandbox_input_psi)
+  traffic_target:
+    type: instant
+    description: request rate the traffic generator is configured to send
+    expr: sandbox_traffic_target_rps
+  traffic_shift:
+    type: instant
+    description: configured shift of the request feature distribution
+    expr: sandbox_traffic_shift_sigma
+  memory_ratio:
+    type: instant
+    description: container memory usage over its limit
+    expr: max by (service) (sandbox_container_memory_usage_bytes / sandbox_container_memory_limit_bytes)
+  memory_ratio_trend:
+    type: range
+    minutes: 30
+    step_seconds: 60
+    description: 30-minute trend of the memory ratio
+    expr: max by (service) (sandbox_container_memory_usage_bytes / sandbox_container_memory_limit_bytes)
+  leak_retained:
+    type: instant
+    description: bytes held by the model-server leak
+    expr: sandbox_leak_retained_bytes
+  process_restarts:
+    type: instant
+    description: process restarts per job in the last 30 minutes
+    expr: changes(process_start_time_seconds[30m])
+  drift_monitor_age:
+    type: instant
+    description: seconds since the drift monitor last ran
+    expr: time() - max(sandbox_drift_last_run_timestamp_seconds)
+  pod_restarts:
+    type: instant
+    description: container restarts in namespace sandbox over the last 10 minutes
+    expr: sum by (pod, container) (increase(kube_pod_container_status_restarts_total{namespace="sandbox"}[10m]))
+  pod_last_terminated:
+    type: instant
+    description: last termination reason per container
+    expr: kube_pod_container_status_last_terminated_reason{namespace="sandbox"} == 1
+  pod_waiting:
+    type: instant
+    description: containers waiting, with reason
+    expr: kube_pod_container_status_waiting_reason{namespace="sandbox"} == 1
+  deployment_replicas:
+    type: instant
+    description: available versus desired replicas per deployment
+    expr: kube_deployment_status_replicas_available{namespace="sandbox"} / kube_deployment_spec_replicas{namespace="sandbox"}
+  legacy_latency:
+    type: instant
+    description: Pushgateway profile p99 latency
+    expr: model_serving_p99_latency_seconds
+  legacy_error_rate:
+    type: instant
+    description: Pushgateway profile error rate
+    expr: ml_serving_error_rate
+  legacy_psi:
+    type: instant
+    description: Pushgateway profile PSI
+    expr: model_psi_score
+  legacy_freshness:
+    type: instant
+    description: Pushgateway profile feature freshness
+    expr: ml_feature_freshness_seconds
+  legacy_retrain_success:
+    type: instant
+    description: Pushgateway profile retraining success flag
+    expr: ml_retraining_job_success
+
+# per alert: templates in priority order and the services whose logs are read.
+# the alert name selects evidence to gather; it is never the retrieval query.
+alerts:
+  ServingLatencyHigh:
+    templates: [latency_p99, feature_fetch_p99, request_rate, latency_p99_trend, in_flight, traffic_target, error_ratio]
+    log_services: [model-server, traffic-gen]
+  ServingErrorRateHigh:
+    templates: [error_ratio, errors_by_reason, model_version_changes, redis_up, error_ratio_trend, model_version]
+    log_services: [model-server, feature-worker]
+  FeatureStalenessHigh:
+    templates: [feature_age, feature_refresh_errors, targets_up, redis_up, process_restarts]
+    log_services: [feature-worker, model-server]
+  RetrainingJobFailed:
+    templates: [retrain_last_success, retrain_failures, retrain_paused, redis_up]
+    log_services: [retrain-job]
+  ModelDriftDetected:
+    templates: [input_psi, input_psi_trend, traffic_shift, request_rate, error_ratio]
+    log_services: [drift-monitor, traffic-gen]
+  ServiceDown:
+    templates: [targets_up, redis_up, error_ratio, errors_by_reason]
+    log_services: [model-server, feature-worker]
+  MemoryPressure:
+    templates: [memory_ratio, memory_ratio_trend, leak_retained, request_rate, process_restarts]
+    log_services: [model-server]
+  DriftMonitorStale:
+    templates: [drift_monitor_age, redis_up]
+    log_services: [drift-monitor]
+  PodCrashLooping:
+    templates: [pod_restarts, pod_waiting, pod_last_terminated, deployment_replicas]
+    log_services: [feature-worker, model-server]
+  PodOOMKilled:
+    templates: [pod_last_terminated, pod_restarts, memory_ratio, deployment_replicas]
+    log_services: [model-server]
+  DeploymentReplicasMismatch:
+    templates: [deployment_replicas, pod_waiting, pod_restarts]
+    log_services: [model-server, feature-worker]
+
+# Pushgateway profile alerts (baseline only)
+pushgateway_alerts:
+  ServingLatencyHigh: {templates: [legacy_latency], log_services: [model-server]}
+  ServingErrorRateHigh: {templates: [legacy_error_rate], log_services: [model-server]}
+  ModelDriftDetected: {templates: [legacy_psi], log_services: [drift-monitor]}
+  FeatureStalenessHigh: {templates: [legacy_freshness], log_services: [feast-server]}
+  RetrainingJobFailed: {templates: [legacy_retrain_success], log_services: [retraining-pipeline]}
+
+evidence:
+  # data up to this many seconds before arrival is complete at a 5 s scrape interval
+  settle_seconds: 10
+  log_window_minutes: 15
+  log_lines_per_service: 15

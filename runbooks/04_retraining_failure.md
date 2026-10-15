@@ -1,3 +1,13 @@
+---
+id: retraining-failure
+alerts: [RetrainingJobFailed]
+root_cause_category: data_quality
+allowed_actions:
+  - action: pause_retraining
+  - action: escalate
+verification_query: '(sandbox_retrain_last_run_success == 0) unless on (service) (sandbox_retrain_paused == 1)'
+---
+
 # ML Retraining Job Failure
 
 ## Symptoms
@@ -45,3 +55,14 @@
 - RetrainingJobFailed
 - CheckpointMissing
 - LossDivergence
+
+## Sandbox signals
+- `sandbox_retrain_last_run_success` is 0 after a failed run, and
+  `sandbox_retrain_runs_total{status="failed"}` increases.
+- retrain-job logs the event "training data validation failed" with `violations`
+  counts by type: `non_finite`, `missing_fields`, `out_of_range`, `non_numeric`,
+  `bad_label`.
+- When the newest batch fails validation, the correct first action is
+  pause_retraining, so that no model is trained on corrupted data. Then escalate to
+  the data owner to remove or repair the batch.
+- Use resume_retraining only after the batch has been fixed and validation passes.
