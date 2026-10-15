@@ -134,3 +134,36 @@ def build_graph(checkpointer=None):
     builder.add_edge("verify", "report")
     builder.add_edge("report", END)
     return builder.compile(checkpointer=checkpointer)
+
+
+def build_proposal_graph(checkpointer=None):
+    """
+    Compile the graph used for proposals that arrive from outside the investigation, such
+    as MCP clients: it starts at the approval card, so execution still requires a human
+    approval in Slack.
+
+    Parameters
+    ----------
+    checkpointer : BaseCheckpointSaver | None
+        Checkpointer shared with the main graph, so the Slack handler can resume it.
+
+    Returns
+    -------
+    graph : CompiledStateGraph
+        Compiled graph.
+    """
+    builder: Any = StateGraph(IncidentState)
+    builder.add_node("post_approval_card", post_approval_card)
+    builder.add_node("request_approval", request_approval)
+    builder.add_node("record_approval", record_approval)
+    builder.add_node("execute", execute)
+    builder.add_node("verify", verify)
+    builder.add_node("report", report)
+    builder.add_edge(START, "post_approval_card")
+    builder.add_edge("post_approval_card", "request_approval")
+    builder.add_edge("request_approval", "record_approval")
+    builder.add_conditional_edges("record_approval", route_after_approval, ["execute", "report"])
+    builder.add_edge("execute", "verify")
+    builder.add_edge("verify", "report")
+    builder.add_edge("report", END)
+    return builder.compile(checkpointer=checkpointer)
