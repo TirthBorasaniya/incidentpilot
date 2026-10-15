@@ -148,7 +148,6 @@ services:
   alertmanager:
     volumes:
       - ./sandbox/alertmanager:/etc/alertmanager:ro
-    secrets: [webhook_token]
 
   incidentpilot:
     environment:
@@ -159,10 +158,6 @@ services:
       - ./data/agent:/app/data
       - ./.cache/llm:/app/.cache/llm
       - ./data/sandbox-logs:/var/log/sandbox:ro
-
-secrets:
-  webhook_token:
-    file: ./data/secrets/webhook_token
 
 volumes:
   model_registry:

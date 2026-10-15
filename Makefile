@@ -38,7 +38,7 @@ test-integration:
 
 # ============= Stack =============
 
-up:
+up: sandbox-secrets
 	$(COMPOSE) up -d --build
 
 down:

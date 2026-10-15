@@ -22,13 +22,15 @@ def api(tmp_path, monkeypatch):
         "CHECKPOINT_DB_PATH": tmp_path / "checkpoints.db",
         "LLM_CACHE_DIR": tmp_path / "cache",
         "ADMIN_TOKEN": "admin-secret",
+        "WEBHOOK_TOKEN": "hook-secret",
         "SLACK_BOT_TOKEN": "",
         "SLACK_APP_TOKEN": "",
         "LANGFUSE_PUBLIC_KEY": "",
     }.items():
         monkeypatch.setenv(key, str(value))
-    from incidentpilot.api.webhook import app
+    from incidentpilot.api.webhook import create_app
 
+    app = create_app()
     with TestClient(app) as client:
         runtime = app.state.runtime
         runtime.started_list = []
@@ -61,7 +63,9 @@ def test_webhook_records_the_payload_and_dispatches_all_alerts(api):
     client, runtime = api
     alerts = [raw_alert("ServiceDown", "redis"), raw_alert("ServingErrorRateHigh", "model-server")]
 
-    response = client.post("/webhook/alert", json=payload(alerts))
+    response = client.post(
+        "/webhook/alert", json=payload(alerts), headers={"X-IncidentPilot-Token": "hook-secret"}
+    )
 
     assert response.status_code == 202
     incident_id = response.json()["incident_id"]

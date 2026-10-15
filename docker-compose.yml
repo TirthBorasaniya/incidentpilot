@@ -26,6 +26,8 @@ services:
     command:
       - "--config.file=/etc/alertmanager/alertmanager.yml"
       - "--storage.path=/alertmanager"
+    secrets:
+      - webhook_token
     networks:
       - incidentpilot-net
     restart: unless-stopped
@@ -87,6 +89,11 @@ services:
 networks:
   incidentpilot-net:
     driver: bridge
+
+secrets:
+  # written by `make sandbox-secrets` from WEBHOOK_TOKEN in .env
+  webhook_token:
+    file: ./data/secrets/webhook_token
 
 volumes:
   qdrant_data:

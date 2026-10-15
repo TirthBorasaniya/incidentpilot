@@ -9,6 +9,7 @@ from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from incidentpilot.api.admin import router as admin_router
+from incidentpilot.api.auth import WebhookGuardMiddleware
 from incidentpilot.api.models import AlertmanagerWebhookPayload
 from incidentpilot.api.runtime import AppRuntime
 from incidentpilot.common.audit import (
@@ -56,11 +57,26 @@ async def lifespan(app: FastAPI):
     runtime.tracer.flush()
 
 
-app = FastAPI(lifespan=lifespan)
-app.include_router(admin_router)
+def create_app() -> FastAPI:
+    """
+    Build the application with the webhook guard installed.
+
+    Returns
+    -------
+    app : FastAPI
+        Application whose `/webhook/*` routes require the shared secret, a body of at most
+        `MAX_REQUEST_BYTES`, and at most `RATE_LIMIT_PER_MINUTE` requests per source.
+    """
+    application = FastAPI(lifespan=lifespan)
+    application.add_middleware(WebhookGuardMiddleware, settings=get_settings())
+    application.include_router(admin_router)
+    application.add_api_route("/webhook/alert", receive_alert, methods=["POST"], status_code=202)
+    application.add_api_route("/incidents", list_incidents_endpoint, methods=["GET"])
+    application.add_api_route("/incidents/{incident_id}", get_incident_endpoint, methods=["GET"])
+    application.add_api_route("/health", health, methods=["GET"])
+    return application
 
 
-@app.post("/webhook/alert", status_code=202)
 async def receive_alert(
     payload: AlertmanagerWebhookPayload, request: Request, background_tasks: BackgroundTasks
 ):
@@ -98,13 +114,11 @@ async def receive_alert(
     return JSONResponse(status_code=202, content={"status": "received", "incident_id": incident_id})
 
 
-@app.get("/incidents")
 async def list_incidents_endpoint(since: str | None = None, status: str | None = None):
     """List incidents whose first alert arrived at or after `since`."""
     return list_incidents(since_iso=since, status=status)
 
 
-@app.get("/incidents/{incident_id}")
 async def get_incident_endpoint(incident_id: str):
     """Return the incident record from SQLite."""
     incident = get_incident(incident_id)
@@ -115,7 +129,9 @@ async def get_incident_endpoint(incident_id: str):
     return incident
 
 
-@app.get("/health")
 async def health():
     """Return a simple liveness confirmation."""
     return {"status": "ok"}
+
+
+app = create_app()
