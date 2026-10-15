@@ -36,9 +36,7 @@ TRAVERSAL_ATTEMPTS_LIST = [
 def log_dir(tmp_path, monkeypatch):
     """Point LOG_DIR at a temporary directory holding one known service log."""
     monkeypatch.setenv("LOG_DIR", str(tmp_path))
-    log_line = json.dumps(
-        {"timestamp": "2099-01-01T00:00:00", "level": "ERROR", "message": "boom"}
-    )
+    log_line = json.dumps({"timestamp": "2099-01-01T00:00:00", "level": "ERROR", "message": "boom"})
     (tmp_path / "model-server.jsonl").write_text(log_line + "\n")
     return tmp_path
 
@@ -88,9 +86,7 @@ def test_known_services_are_accepted():
 
 def test_query_logs_reads_an_allowlisted_service(log_dir):
     """A valid service on the allowlist is read normally."""
-    result = query_logs.invoke(
-        {"service": "model-server", "pattern": "boom", "window_minutes": 60}
-    )
+    result = query_logs.invoke({"service": "model-server", "pattern": "boom", "window_minutes": 60})
 
     assert "boom" in result
 

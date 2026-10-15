@@ -56,9 +56,7 @@ def validate_service(service: str) -> str:
 
     if service not in KNOWN_SERVICES_SET:
         allowed = ", ".join(sorted(KNOWN_SERVICES_SET))
-        raise ToolInputError(
-            f"unknown service {service!r}, allowed services are: {allowed}"
-        )
+        raise ToolInputError(f"unknown service {service!r}, allowed services are: {allowed}")
 
     return service
 
@@ -91,9 +89,7 @@ def resolve_within_directory(base_dir: str, candidate_path: str) -> str:
     resolved_base = os.path.realpath(base_dir)
     resolved_path = os.path.realpath(candidate_path)
 
-    if resolved_path != resolved_base and not resolved_path.startswith(
-        resolved_base + os.sep
-    ):
+    if resolved_path != resolved_base and not resolved_path.startswith(resolved_base + os.sep):
         raise ToolInputError("resolved path escapes the permitted directory")
 
     return resolved_path
@@ -129,9 +125,7 @@ def validate_text(value: str, max_chars: int, field_name: str) -> str:
         raise ToolInputError(f"{field_name} must not be empty")
 
     if len(value) > max_chars:
-        raise ToolInputError(
-            f"{field_name} exceeds the {max_chars} character limit"
-        )
+        raise ToolInputError(f"{field_name} exceeds the {max_chars} character limit")
 
     return value
 
@@ -165,8 +159,6 @@ def validate_int_range(value: int, minimum: int, maximum: int, field_name: str) 
         raise ToolInputError(f"{field_name} must be an integer")
 
     if value < minimum or value > maximum:
-        raise ToolInputError(
-            f"{field_name} must be between {minimum} and {maximum}"
-        )
+        raise ToolInputError(f"{field_name} must be between {minimum} and {maximum}")
 
     return value

@@ -82,9 +82,7 @@ def ensure_collection(client: QdrantClient, collection_name: str) -> None:
     collection_name : str
         Name of the collection to create.
     """
-    existing_collections = [
-        collection.name for collection in client.get_collections().collections
-    ]
+    existing_collections = [collection.name for collection in client.get_collections().collections]
 
     if collection_name in existing_collections:
         return
@@ -123,7 +121,7 @@ def index_runbooks(client: QdrantClient, collection_name: str) -> tuple[int, int
     for filename in runbook_filenames:
         file_path = os.path.join(RUNBOOKS_DIR, filename)
 
-        with open(file_path, "r") as runbook_file:
+        with open(file_path) as runbook_file:
             content = runbook_file.read()
 
         title = _extract_title(content)

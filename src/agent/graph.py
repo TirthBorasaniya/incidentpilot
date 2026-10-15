@@ -123,10 +123,12 @@ def analyze_node(state: AgentState) -> dict:
         response = llm.invoke(messages)
     except BadRequestError:
         # small model occasionally emits a malformed tool call the API rejects
-        response = AIMessage(content="ROOT CAUSE: unable to complete evidence gathering "
-                              "due to a malformed tool call. EVIDENCE: see tool outputs "
-                              "collected so far. RECOMMENDED ACTION: consult runbooks "
-                              "manually. RUNBOOKS CONSULTED: none.")
+        response = AIMessage(
+            content="ROOT CAUSE: unable to complete evidence gathering "
+            "due to a malformed tool call. EVIDENCE: see tool outputs "
+            "collected so far. RECOMMENDED ACTION: consult runbooks "
+            "manually. RUNBOOKS CONSULTED: none."
+        )
 
     return {"messages": [response]}
 
@@ -187,9 +189,7 @@ def synthesize_node(state: AgentState) -> dict:
     post_slack.invoke({"message": diagnosis_text})  # type: ignore[attr-defined]
 
     tool_calls_list = [
-        {"content": message.content}
-        for message in state["messages"]
-        if message.type == "tool"
+        {"content": message.content} for message in state["messages"] if message.type == "tool"
     ]
 
     update_incident(

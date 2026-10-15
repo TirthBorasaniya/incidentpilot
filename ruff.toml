@@ -2,15 +2,24 @@
 #
 # Ruff's default rule set expands between releases, so an unpinned linter can
 # turn CI red on a linter release with no change to this code. Selecting rules
-# explicitly here, and pinning the ruff version in .github/workflows/ci.yml,
-# keeps the lint surface deterministic.
+# explicitly here, and pinning the ruff version in pyproject.toml, keeps the
+# lint surface deterministic.
+
+line-length = 100
+target-version = "py311"
 
 [lint]
 select = [
-    "E4",   # import formatting
-    "E7",   # statement style
-    "E9",   # runtime errors
+    "E",    # pycodestyle errors
     "F",    # pyflakes
     "I",    # import sorting
-    "BLE",  # blind except, suppressed at one deliberate site
+    "B",    # bugbear
+    "UP",   # pyupgrade
+    "SIM",  # simplify
+    "N",    # pep8 naming
+    "BLE",  # blind except, suppressed only at deliberate sites
 ]
+
+[lint.per-file-ignores]
+# Alertmanager's wire format uses camelCase field names
+"src/models/webhook.py" = ["N815"]

@@ -2,7 +2,7 @@
 
 import json
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from langchain_core.tools import tool
 
@@ -56,11 +56,11 @@ def query_logs(service: str, pattern: str, window_minutes: int = 30) -> str:
         return f"No log file found for service {service}."
 
     # naive UTC, matching the timestamps written by the simulation harness
-    now_utc = datetime.now(timezone.utc).replace(tzinfo=None)
+    now_utc = datetime.now(UTC).replace(tzinfo=None)
     cutoff_time = now_utc - timedelta(minutes=window_minutes)
     matching_lines_list: list[str] = []
 
-    with open(log_path, "r") as log_file:
+    with open(log_path) as log_file:
         for raw_line in log_file:
             if len(matching_lines_list) >= MAX_MATCHING_LINES:
                 break

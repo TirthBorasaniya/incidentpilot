@@ -69,9 +69,7 @@ async def receive_alert(payload: AlertmanagerWebhookPayload, background_tasks: B
 
     background_tasks.add_task(run_agent, incident_id, alert)
 
-    return JSONResponse(
-        status_code=202, content={"status": "received", "incident_id": incident_id}
-    )
+    return JSONResponse(status_code=202, content={"status": "received", "incident_id": incident_id})
 
 
 @app.get("/incidents/{incident_id}")
