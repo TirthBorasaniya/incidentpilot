@@ -215,7 +215,7 @@ def _extract_section(diagnosis_text: str, section_label: str) -> str:
 
 # ============= Graph construction =============
 
-builder = StateGraph(AgentState)
+builder: StateGraph[AgentState, None, AgentState, AgentState] = StateGraph(AgentState)
 builder.add_node("analyze", analyze_node)
 builder.add_node("execute_tools", execute_tools_node_wrapper)
 builder.add_node("synthesize", synthesize_node)

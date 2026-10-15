@@ -6,9 +6,10 @@ from contextlib import asynccontextmanager
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException
 from fastapi.responses import JSONResponse
-from langfuse.callback import CallbackHandler
 
 from src.agent.graph import graph
+from src.agent.state import AgentState
+from src.agent.tracing import LangfuseCallbackAdapter, Tracer
 from src.db.incident_log import get_incident, init_db, log_incident
 from src.models.webhook import AlertmanagerWebhookPayload, AlertModel
 
@@ -33,13 +34,15 @@ def run_agent(incident_id: str, alert: AlertModel) -> None:
     alert : AlertModel
         The Alertmanager alert to diagnose.
     """
-    langfuse_handler = CallbackHandler(
-        public_key=os.environ["LANGFUSE_PUBLIC_KEY"],
-        secret_key=os.environ["LANGFUSE_SECRET_KEY"],
-        host=os.environ["LANGFUSE_HOST"],
+    tracer = Tracer(
+        public_key=os.environ.get("LANGFUSE_PUBLIC_KEY"),
+        secret_key=os.environ.get("LANGFUSE_SECRET_KEY"),
+        host=os.environ.get("LANGFUSE_HOST"),
     )
+    trace = tracer.trace("incident", incident_id)
+    langfuse_handler = LangfuseCallbackAdapter(trace)
 
-    initial_state = {
+    initial_state: AgentState = {
         "incident_id": incident_id,
         "alert_name": alert.labels.get("alertname", "unknown"),
         "labels_dict": alert.labels,
@@ -52,6 +55,7 @@ def run_agent(incident_id: str, alert: AlertModel) -> None:
     }
 
     graph.invoke(initial_state, config={"callbacks": [langfuse_handler]})
+    tracer.flush()
 
 
 @app.post("/webhook/alert", status_code=202)
