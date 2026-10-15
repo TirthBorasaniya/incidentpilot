@@ -271,7 +271,9 @@ class LLMClient:
         parsed : BaseModel | None
             Validated object, or None when both attempts failed and the caller must fall back.
         attempt_info : dict
-            `{"attempts": int, "malformed_first": bool, "errors": list[str], "tokens": int}`.
+            `{"attempts", "malformed_first", "errors", "tokens", "last_parsed"}`, where
+            `last_parsed` is the latest reply that passed the schema but possibly failed the
+            semantic validator, so callers can salvage its valid parts.
         """
         self.stats.structured_calls += 1
         schema_text = json.dumps(schema.model_json_schema(), sort_keys=True)
@@ -288,6 +290,7 @@ class LLMClient:
             "malformed_first": False,
             "errors": [],
             "tokens": 0,
+            "last_parsed": None,
         }
 
         for attempt_index in range(2):
@@ -305,6 +308,7 @@ class LLMClient:
                 attempt_info["tokens"] += int(response.usage.get("total_tokens") or 0)
                 try:
                     parsed = schema.model_validate_json(response.content or "")
+                    attempt_info["last_parsed"] = parsed
                     if validator is not None:
                         validator(parsed)
                     return parsed, attempt_info

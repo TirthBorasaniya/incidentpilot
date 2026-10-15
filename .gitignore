@@ -26,10 +26,10 @@ NOTES.md
 TODO.md
 PLAN.md
 SCRATCH*
-prompts/
-notes/
-scratch/
-drafts/
+/prompts/
+/notes/
+/scratch/
+/drafts/
 *.bak
 *.orig
 

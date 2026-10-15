@@ -6,13 +6,15 @@ from pathlib import Path
 
 import yaml
 
+from incidentpilot.common.config import load_config
 from incidentpilot.common.settings import RUNBOOKS_DIR
 
 # ============= Constants =============
 
 FRONT_MATTER_PATTERN = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
-CHUNK_SIZE_CHARS = 500
-CHUNK_OVERLAP_CHARS = 50
+RETRIEVAL_CONFIG = load_config("retrieval.yaml")
+CHUNK_SIZE_CHARS = int(RETRIEVAL_CONFIG["chunk_size_chars"])
+CHUNK_OVERLAP_CHARS = int(RETRIEVAL_CONFIG["chunk_overlap_chars"])
 
 
 @dataclass

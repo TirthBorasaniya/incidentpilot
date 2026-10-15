@@ -1,12 +1,21 @@
-"""Index the runbook corpus into Qdrant for vector search."""
+"""Index the runbook corpus into Qdrant with named dense (BGE) and sparse (BM25) vectors."""
 
 import logging
 import uuid
 
 from qdrant_client import QdrantClient
-from qdrant_client.models import Distance, PointStruct, VectorParams
+from qdrant_client.models import (
+    Distance,
+    Modifier,
+    PointStruct,
+    SparseVector,
+    SparseVectorParams,
+    VectorParams,
+)
 
+from incidentpilot.retrieval.hybrid import DENSE_VECTOR_NAME, SPARSE_VECTOR_NAME
 from incidentpilot.retrieval.runbooks import Runbook, chunk_text, load_runbooks
+from incidentpilot.retrieval.sparse import average_document_length, document_vector
 from incidentpilot.tools.retrieval import embedding_model
 
 logger = logging.getLogger(__name__)
@@ -42,7 +51,8 @@ def build_point_id(filename: str, chunk_index: int) -> str:
 
 def ensure_collection(client: QdrantClient, collection_name: str) -> None:
     """
-    Create the runbook collection in Qdrant if it does not already exist.
+    Create the runbook collection with named dense and sparse vectors, recreating a
+    collection from the earlier dense-only layout, which cannot hold sparse vectors.
 
     Parameters
     ----------
@@ -51,18 +61,29 @@ def ensure_collection(client: QdrantClient, collection_name: str) -> None:
     collection_name : str
         Name of the collection to create.
     """
-    existing_collections = [collection.name for collection in client.get_collections().collections]
-
-    if collection_name in existing_collections:
-        return
+    if client.collection_exists(collection_name):
+        info = client.get_collection(collection_name)
+        vectors_config = info.config.params.vectors
+        sparse_config = info.config.params.sparse_vectors or {}
+        if (
+            isinstance(vectors_config, dict)
+            and DENSE_VECTOR_NAME in vectors_config
+            and (SPARSE_VECTOR_NAME in sparse_config)
+        ):
+            return
+        logger.warning("recreating %s with named dense and sparse vectors", collection_name)
+        client.delete_collection(collection_name)
 
     client.create_collection(
         collection_name=collection_name,
-        vectors_config=VectorParams(size=VECTOR_SIZE, distance=Distance.COSINE),
+        vectors_config={
+            DENSE_VECTOR_NAME: VectorParams(size=VECTOR_SIZE, distance=Distance.COSINE)
+        },
+        sparse_vectors_config={SPARSE_VECTOR_NAME: SparseVectorParams(modifier=Modifier.IDF)},
     )
 
 
-def runbook_points(runbook: Runbook) -> list[PointStruct]:
+def runbook_points(runbook: Runbook, average_length: float) -> list[PointStruct]:
     """
     Embed every chunk of one runbook into Qdrant points.
 
@@ -70,6 +91,8 @@ def runbook_points(runbook: Runbook) -> list[PointStruct]:
     ----------
     runbook : Runbook
         Parsed runbook.
+    average_length : float
+        Mean chunk token count over the corpus, for BM25 length normalization.
 
     Returns
     -------
@@ -78,23 +101,29 @@ def runbook_points(runbook: Runbook) -> list[PointStruct]:
     """
     chunks_list = chunk_text(runbook.body)
     embeddings_list = list(embedding_model().embed(chunks_list))
-    return [
-        PointStruct(
-            id=build_point_id(runbook.filename, chunk_index),
-            vector=embeddings_list[chunk_index].tolist(),
-            payload={
-                "runbook_id": runbook.runbook_id,
-                "title": runbook.title,
-                "content": chunk_text_value,
-                "filename": runbook.filename,
-                "chunk_id": f"{runbook.runbook_id}#{chunk_index}",
-            },
+    points_list = []
+    for chunk_index, chunk_value in enumerate(chunks_list):
+        indices, values = document_vector(chunk_value, average_length)
+        points_list.append(
+            PointStruct(
+                id=build_point_id(runbook.filename, chunk_index),
+                vector={
+                    DENSE_VECTOR_NAME: embeddings_list[chunk_index].tolist(),
+                    SPARSE_VECTOR_NAME: SparseVector(indices=indices, values=values),
+                },
+                payload={
+                    "runbook_id": runbook.runbook_id,
+                    "title": runbook.title,
+                    "content": chunk_value,
+                    "filename": runbook.filename,
+                    "chunk_id": f"{runbook.runbook_id}#{chunk_index}",
+                },
+            )
         )
-        for chunk_index, chunk_text_value in enumerate(chunks_list)
-    ]
+    return points_list
 
 
-def index_runbooks(client: QdrantClient, collection_name: str) -> tuple[int, int]:
+def index_runbooks(client: QdrantClient, collection_name: str) -> dict:
     """
     Embed and upsert every runbook chunk into the Qdrant collection.
 
@@ -107,18 +136,24 @@ def index_runbooks(client: QdrantClient, collection_name: str) -> tuple[int, int
 
     Returns
     -------
-    point_count : int
-        Total number of points upserted across all runbook files.
-    file_count : int
-        Total number of runbook files processed.
+    stats_dict : dict
+        `{runbooks, chunks, chunks_per_runbook, average_chunk_tokens, collection_points}`.
     """
     runbook_dict = load_runbooks()
-    point_count = 0
+    all_chunks_list = [chunk for rb in runbook_dict.values() for chunk in chunk_text(rb.body)]
+    average_length = average_document_length(all_chunks_list)
+    chunks_per_runbook: dict[str, int] = {}
 
     for runbook in runbook_dict.values():
-        points_list = runbook_points(runbook)
+        points_list = runbook_points(runbook, average_length)
         client.upsert(collection_name=collection_name, points=points_list)
-        point_count += len(points_list)
+        chunks_per_runbook[runbook.runbook_id] = len(points_list)
         logger.info("indexed %s: %d chunks", runbook.filename, len(points_list))
 
-    return point_count, len(runbook_dict)
+    return {
+        "runbooks": len(runbook_dict),
+        "chunks": sum(chunks_per_runbook.values()),
+        "chunks_per_runbook": chunks_per_runbook,
+        "average_chunk_tokens": round(average_length, 2),
+        "collection_points": client.count(collection_name, exact=True).count,
+    }

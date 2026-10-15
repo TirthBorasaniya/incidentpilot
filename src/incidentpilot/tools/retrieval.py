@@ -8,6 +8,7 @@ from fastembed import TextEmbedding
 from langchain_core.tools import tool
 from qdrant_client import QdrantClient
 
+from incidentpilot.common.config import load_config
 from incidentpilot.common.settings import get_settings
 from incidentpilot.retrieval.runbooks import derive_runbook_id
 from incidentpilot.tools.context import current_tool_context
@@ -21,7 +22,7 @@ logger = logging.getLogger(__name__)
 
 # ============= Constants =============
 
-EMBEDDING_MODEL_NAME = "BAAI/bge-small-en-v1.5"
+EMBEDDING_MODEL_NAME = load_config("retrieval.yaml")["embedding_model"]
 LEGACY_TOP_K = 2
 
 
@@ -73,6 +74,7 @@ def search_runbooks(query: str) -> str:
         search_results = client.query_points(
             collection_name=settings.qdrant_collection,
             query=embed_query(query),
+            using="dense",
             limit=LEGACY_TOP_K,
         ).points
     # the broad catch is deliberate: the Qdrant client and fastembed raise a

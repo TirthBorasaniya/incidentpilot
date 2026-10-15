@@ -149,7 +149,9 @@ def query_prometheus(promql: str, lookback_minutes: int = 30) -> str:
         return f"Rejected query_prometheus call: {error}"
 
     try:
-        result_list = PromQLClient(context.prometheus_url).instant(promql, context.now())
+        result_list = PromQLClient(context.prometheus_url, context.prometheus_http).instant(
+            promql, context.now()
+        )
     except PromQLError as error:
         context.record("query_prometheus", {"promql": promql}, {"error": str(error)})
         return f"Prometheus query failed: {error}"

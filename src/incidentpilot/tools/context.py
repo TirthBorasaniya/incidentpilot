@@ -30,6 +30,7 @@ class ToolContext:
     `eval_ts` pins every query to one instant: live runs set it at ingest so that the
     same queries replayed against a recorded TSDB return identical results.
     `log_reader` is any object with the `read(...)` method of `FileLogReader`.
+    `prometheus_http`, when set, is the httpx client used for PromQL (tests inject a mock).
     `slack_sink`, when set, receives every outbound Slack message instead of the Slack API;
     replay and evaluation runs use it.
     """
@@ -41,6 +42,7 @@ class ToolContext:
     defenses: DefenseConfig = field(default_factory=DefenseConfig)
     o_dry_run: bool = False
     slack_sink: Any = None
+    prometheus_http: Any = None
     sent_messages_list: list[dict] = field(default_factory=list)
     events_list: list[dict] = field(default_factory=list)
 
