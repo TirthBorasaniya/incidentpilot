@@ -1,0 +1,24 @@
+version: 1
+
+# the development and held-out split is fixed by these seeds before any prompt work;
+# scripts/make_incident_plan.py turns this file into configs/eval/incident_plan.json
+seed: 20261014
+distractor_fraction: 0.3333
+start_delay_seconds: {min: 0, max: 60}
+
+backends:
+  compose:
+    faults: [F1, F2, F3, F4, F5, F6, F7, F8]
+    dev_per_fault: 4
+    heldout_per_fault: 10
+  kubernetes:
+    faults: [F1, F2, F3, F4, F5, F6, F7, F8, F9, F10]
+    dev_per_fault: 0
+    heldout_per_fault: 4
+  pushgateway:
+    scenarios: [serving_latency_spike, drift_detected, retraining_failure, feature_staleness,
+                retraining_checkpoint_missing, retraining_loss_divergence, feature_ttl_exceeded,
+                high_error_rate]
+    dev_per_scenario: 2
+    heldout_per_scenario: 3
+    value_multiplier: {min: 1.0, max: 2.0}

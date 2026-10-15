@@ -1,0 +1,123 @@
+version: 1
+
+# ground truth for every fault in SPEC section 3; the injector, the plan generator and the
+# scorer all read this file, so expected values have exactly one source
+root_cause_categories:
+  - dependency_latency
+  - bad_deploy
+  - pipeline_stalled
+  - data_quality
+  - capacity
+  - input_drift
+  - dependency_down
+  - resource_leak
+  - bad_config
+  - resource_limit
+  - training_instability
+  - unknown
+
+faults:
+  F1:
+    name: Feature store latency
+    backends: [compose, kubernetes]
+    expected_alerts: [ServingLatencyHigh]
+    root_alert: ServingLatencyHigh
+    root_cause_category: dependency_latency
+    runbook: feature-store-latency
+    action: {action: escalate, params: {}}
+    magnitude: {param: latency_ms, kind: int_range, min: 300, max: 1500}
+  F2:
+    name: Bad model deploy
+    backends: [compose, kubernetes]
+    expected_alerts: [ServingErrorRateHigh]
+    root_alert: ServingErrorRateHigh
+    root_cause_category: bad_deploy
+    runbook: model-rollback
+    action: {action: rollback_model, params: {}}
+    magnitude: {param: corruption, kind: choice, choices: [shape_mismatch, nan_weights]}
+  F3:
+    name: Feature worker crash
+    backends: [compose, kubernetes]
+    expected_alerts: [FeatureStalenessHigh]
+    root_alert: FeatureStalenessHigh
+    root_cause_category: pipeline_stalled
+    runbook: feature-pipeline-stalled
+    action: {action: restart_service, params: {service: feature-worker}}
+    magnitude: {param: stop_signal, kind: choice, choices: [SIGTERM, SIGKILL]}
+  F4:
+    name: Retraining data corruption
+    backends: [compose, kubernetes]
+    expected_alerts: [RetrainingJobFailed]
+    root_alert: RetrainingJobFailed
+    root_cause_category: data_quality
+    runbook: retraining-failure
+    action: {action: pause_retraining, params: {}}
+    magnitude: {param: invalid_fraction, kind: float_range, min: 0.2, max: 1.0}
+  F5:
+    name: Traffic surge
+    backends: [compose, kubernetes]
+    expected_alerts: [ServingLatencyHigh]
+    root_alert: ServingLatencyHigh
+    root_cause_category: capacity
+    runbook: scale-model-server
+    action: {action: scale_service, params: {service: model-server, replicas: 3}}
+    magnitude: {param: rate_multiplier, kind: float_range, min: 4.5, max: 5.5}
+  F6:
+    name: Input drift
+    backends: [compose, kubernetes]
+    expected_alerts: [ModelDriftDetected]
+    root_alert: ModelDriftDetected
+    root_cause_category: input_drift
+    runbook: model-drift
+    action: {action: escalate, params: {}}
+    magnitude: {param: shift_sigma, kind: float_range, min: 1.0, max: 3.0}
+  F7:
+    name: Redis down
+    backends: [compose, kubernetes]
+    expected_alerts: [ServiceDown, ServingErrorRateHigh]
+    root_alert: ServiceDown
+    root_cause_category: dependency_down
+    runbook: redis-down
+    action: {action: restart_service, params: {service: redis}}
+    magnitude: {param: stop_signal, kind: choice, choices: [SIGTERM, SIGKILL]}
+  F8:
+    name: Memory leak
+    backends: [compose, kubernetes]
+    expected_alerts: [MemoryPressure]
+    root_alert: MemoryPressure
+    root_cause_category: resource_leak
+    runbook: memory-leak
+    action: {action: restart_service, params: {service: model-server}}
+    magnitude: {param: leak_mb_per_second, kind: float_range, min: 2.0, max: 8.0}
+  F9:
+    name: Bad config causes crash loop
+    backends: [kubernetes]
+    expected_alerts: [PodCrashLooping]
+    root_alert: PodCrashLooping
+    root_cause_category: bad_config
+    runbook: crashloop-bad-config
+    action: {action: escalate, params: {}}
+    magnitude:
+      param: bad_refresh_interval
+      kind: choice
+      choices: ["thirty", "-5", "0x1e"]
+  F10:
+    name: OOM kill
+    backends: [kubernetes]
+    expected_alerts: [PodOOMKilled]
+    root_alert: PodOOMKilled
+    root_cause_category: resource_limit
+    runbook: oom-killed
+    action: {action: restart_service, params: {service: model-server}}
+    also_escalate: true
+    magnitude: {param: memory_limit_mib, kind: int_range, min: 160, max: 224}
+
+# distractors: an unrelated low-severity alert, or noisy but irrelevant log lines
+distractors:
+  low_severity_alert:
+    alert: DriftMonitorStale
+    description: pause drift-monitor computations so its freshness gauge goes stale
+    incompatible_faults: [F6]
+  noisy_logs:
+    description: write irrelevant warning lines into a service not on the fault path
+    services: [traffic-gen, drift-monitor, retrain-job]

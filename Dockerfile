@@ -18,10 +18,13 @@ RUN uv sync --frozen --no-dev --no-install-project
 
 RUN python -c "from fastembed import TextEmbedding; TextEmbedding('BAAI/bge-small-en-v1.5')"
 
+COPY README.md LICENSE ./
 COPY src/ ./src/
 COPY scripts/ ./scripts/
 COPY runbooks/ ./runbooks/
+COPY configs/ ./configs/
+RUN uv sync --frozen --no-dev
 
 RUN mkdir -p /app/logs /app/data
 
-CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "incidentpilot.api.webhook:app", "--host", "0.0.0.0", "--port", "8000"]

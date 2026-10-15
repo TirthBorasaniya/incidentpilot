@@ -22,4 +22,4 @@ select = [
 
 [lint.per-file-ignores]
 # Alertmanager's wire format uses camelCase field names
-"src/models/webhook.py" = ["N815"]
+"src/incidentpilot/api/models.py" = ["N815"]

@@ -33,7 +33,16 @@ dev = [
     "mypy==1.17.1",
     "pre-commit==4.3.0",
     "detect-secrets==1.5.0",
+    "types-PyYAML==6.0.12.20250915",
 ]
 
-[tool.uv]
-package = false
+[build-system]
+requires = ["hatchling==1.27.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/incidentpilot"]
+
+[tool.mypy]
+python_version = "3.11"
+ignore_missing_imports = true

@@ -1,0 +1,36 @@
+version: 1
+
+# USD per million tokens; prices must be checked against https://groq.com/pricing before
+# the final benchmark run, because cost per incident in E1 is computed from these values
+prices_per_million_tokens:
+  llama-3.1-8b-instant: {input: 0.05, output: 0.08}
+  openai/gpt-oss-20b: {input: 0.075, output: 0.30}
+  llama-3.3-70b-versatile: {input: 0.59, output: 0.79}
+
+# models compared in E1; the default is the cheapest whose held-out root-cause accuracy is
+# within default_selection.max_accuracy_gap_points of the best
+comparison_models: [llama-3.1-8b-instant, openai/gpt-oss-20b, llama-3.3-70b-versatile]
+default_selection:
+  metric: root_cause_accuracy
+  max_accuracy_gap_points: 5
+
+# model per graph node; `default` applies to nodes not listed
+nodes:
+  default: llama-3.1-8b-instant
+  summarize_evidence: llama-3.1-8b-instant
+  hypothesize: llama-3.1-8b-instant
+  test_hypotheses: llama-3.1-8b-instant
+  diagnose: llama-3.1-8b-instant
+  propose: llama-3.1-8b-instant
+  postmortem: llama-3.1-8b-instant
+
+# evaluation judge; never used by the agent itself
+judge_model: llama-3.3-70b-versatile
+
+max_tokens:
+  summarize_evidence: 700
+  hypothesize: 600
+  test_hypotheses: 500
+  diagnose: 900
+  propose: 400
+  postmortem: 1200

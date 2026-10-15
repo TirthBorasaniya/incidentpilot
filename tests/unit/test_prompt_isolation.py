@@ -1,7 +1,7 @@
 """Tests asserting that webhook-supplied alert content is rendered as delimited
 untrusted data and cannot escape into instruction context."""
 
-from src.agent.graph import ALERT_DATA_TEMPLATE, SYSTEM_PROMPT, _neutralize_delimiters
+from incidentpilot.graph.legacy import ALERT_DATA_TEMPLATE, SYSTEM_PROMPT, _neutralize_delimiters
 
 # ============= Delimiter handling =============
 

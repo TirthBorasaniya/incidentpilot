@@ -8,7 +8,7 @@ UV := uv
 RUN := $(UV) run --frozen
 COMPOSE := docker compose
 
-.PHONY: setup lint format test test-integration up down logs clean
+.PHONY: setup lint format test test-integration up down logs clean plan baseline index
 
 # ============= Environment =============
 
@@ -43,6 +43,17 @@ down:
 
 logs:
 	$(COMPOSE) logs -f --tail=200
+
+# ============= Evaluation =============
+
+plan:
+	$(RUN) python scripts/make_incident_plan.py
+
+index:
+	$(RUN) python scripts/index_runbooks.py
+
+baseline:
+	$(RUN) python scripts/run_baseline.py
 
 clean:
 	rm -rf .pytest_cache .ruff_cache .mypy_cache .tmp

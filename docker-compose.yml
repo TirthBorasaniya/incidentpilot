@@ -7,7 +7,7 @@ services:
     ports:
       - "127.0.0.1:9090:9090"
     volumes:
-      - ./config/prometheus:/etc/prometheus:ro
+      - ./configs/prometheus:/etc/prometheus:ro
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
       - "--storage.tsdb.path=/prometheus"
@@ -22,7 +22,7 @@ services:
     ports:
       - "127.0.0.1:9093:9093"
     volumes:
-      - ./config/alertmanager:/etc/alertmanager:ro
+      - ./configs/alertmanager:/etc/alertmanager:ro
     command:
       - "--config.file=/etc/alertmanager/alertmanager.yml"
       - "--storage.path=/alertmanager"
@@ -48,7 +48,7 @@ services:
       - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
       - GF_USERS_ALLOW_SIGN_UP=false
     volumes:
-      - ./config/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./configs/grafana/provisioning:/etc/grafana/provisioning:ro
       - grafana_data:/var/lib/grafana
     networks:
       - incidentpilot-net
@@ -79,6 +79,7 @@ services:
     volumes:
       - ./logs:/app/logs
       - ./data:/app/data
+      - ./.cache/llm:/app/.cache/llm
     networks:
       - incidentpilot-net
     restart: unless-stopped

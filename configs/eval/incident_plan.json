@@ -1,0 +1,2512 @@
+{
+  "version": 1,
+  "seed": 20261014,
+  "incidents": [
+    {
+      "incident_id": "compose-dev-F1-00",
+      "backend": "compose",
+      "split": "dev",
+      "fault_id": "F1",
+      "seed": 269712728,
+      "params": {
+        "latency_ms": 946
+      },
+      "start_delay_seconds": 51,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-dev-F1-01",
+      "backend": "compose",
+      "split": "dev",
+      "fault_id": "F1",
+      "seed": 269712729,
+      "params": {
+        "latency_ms": 972
+      },
+      "start_delay_seconds": 21,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-dev-F1-02",
+      "backend": "compose",
+      "split": "dev",
+      "fault_id": "F1",
+      "seed": 269712730,
+      "params": {
+        "latency_ms": 1468
+      },
+      "start_delay_seconds": 35,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-dev-F1-03",
+      "backend": "compose",
+      "split": "dev",
+      "fault_id": "F1",
+      "seed": 269712731,
+      "params": {
+        "latency_ms": 1344
+      },
+      "start_delay_seconds": 16,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F1-00",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F1",
+      "seed": 95989408,
+      "params": {
+        "latency_ms": 953
+      },
+      "start_delay_seconds": 45,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F1-01",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F1",
+      "seed": 95989409,
+      "params": {
+        "latency_ms": 1023
+      },
+      "start_delay_seconds": 34,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F1-02",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F1",
+      "seed": 95989410,
+      "params": {
+        "latency_ms": 1336
+      },
+      "start_delay_seconds": 40,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F1-03",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F1",
+      "seed": 95989411,
+      "params": {
+        "latency_ms": 715
+      },
+      "start_delay_seconds": 50,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F1-04",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F1",
+      "seed": 95989412,
+      "params": {
+        "latency_ms": 395
+      },
+      "start_delay_seconds": 42,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F1-05",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F1",
+      "seed": 95989413,
+      "params": {
+        "latency_ms": 382
+      },
+      "start_delay_seconds": 1,
+      "distractor": {
+        "kind": "low_severity_alert",
+        "params": {},
+        "expected_alert": "DriftMonitorStale"
+      }
+    },
+    {
+      "incident_id": "compose-heldout-F1-06",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F1",
+      "seed": 95989414,
+      "params": {
+        "latency_ms": 636
+      },
+      "start_delay_seconds": 41,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F1-07",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F1",
+      "seed": 95989415,
+      "params": {
+        "latency_ms": 1238
+      },
+      "start_delay_seconds": 57,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F1-08",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F1",
+      "seed": 95989416,
+      "params": {
+        "latency_ms": 935
+      },
+      "start_delay_seconds": 49,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F1-09",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F1",
+      "seed": 95989417,
+      "params": {
+        "latency_ms": 896
+      },
+      "start_delay_seconds": 40,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-dev-F2-00",
+      "backend": "compose",
+      "split": "dev",
+      "fault_id": "F2",
+      "seed": 564212649,
+      "params": {
+        "corruption": "shape_mismatch"
+      },
+      "start_delay_seconds": 59,
+      "distractor": {
+        "kind": "noisy_logs",
+        "params": {
+          "service": "drift-monitor",
+          "lines": 10
+        },
+        "expected_alert": null
+      }
+    },
+    {
+      "incident_id": "compose-dev-F2-01",
+      "backend": "compose",
+      "split": "dev",
+      "fault_id": "F2",
+      "seed": 564212650,
+      "params": {
+        "corruption": "nan_weights"
+      },
+      "start_delay_seconds": 35,
+      "distractor": {
+        "kind": "noisy_logs",
+        "params": {
+          "service": "traffic-gen",
+          "lines": 8
+        },
+        "expected_alert": null
+      }
+    },
+    {
+      "incident_id": "compose-dev-F2-02",
+      "backend": "compose",
+      "split": "dev",
+      "fault_id": "F2",
+      "seed": 564212651,
+      "params": {
+        "corruption": "nan_weights"
+      },
+      "start_delay_seconds": 24,
+      "distractor": {
+        "kind": "low_severity_alert",
+        "params": {},
+        "expected_alert": "DriftMonitorStale"
+      }
+    },
+    {
+      "incident_id": "compose-dev-F2-03",
+      "backend": "compose",
+      "split": "dev",
+      "fault_id": "F2",
+      "seed": 564212652,
+      "params": {
+        "corruption": "nan_weights"
+      },
+      "start_delay_seconds": 56,
+      "distractor": {
+        "kind": "low_severity_alert",
+        "params": {},
+        "expected_alert": "DriftMonitorStale"
+      }
+    },
+    {
+      "incident_id": "compose-heldout-F2-00",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F2",
+      "seed": 556938643,
+      "params": {
+        "corruption": "shape_mismatch"
+      },
+      "start_delay_seconds": 57,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F2-01",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F2",
+      "seed": 556938644,
+      "params": {
+        "corruption": "nan_weights"
+      },
+      "start_delay_seconds": 34,
+      "distractor": {
+        "kind": "low_severity_alert",
+        "params": {},
+        "expected_alert": "DriftMonitorStale"
+      }
+    },
+    {
+      "incident_id": "compose-heldout-F2-02",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F2",
+      "seed": 556938645,
+      "params": {
+        "corruption": "nan_weights"
+      },
+      "start_delay_seconds": 6,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F2-03",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F2",
+      "seed": 556938646,
+      "params": {
+        "corruption": "shape_mismatch"
+      },
+      "start_delay_seconds": 60,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F2-04",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F2",
+      "seed": 556938647,
+      "params": {
+        "corruption": "nan_weights"
+      },
+      "start_delay_seconds": 9,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F2-05",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F2",
+      "seed": 556938648,
+      "params": {
+        "corruption": "nan_weights"
+      },
+      "start_delay_seconds": 38,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F2-06",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F2",
+      "seed": 556938649,
+      "params": {
+        "corruption": "nan_weights"
+      },
+      "start_delay_seconds": 18,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F2-07",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F2",
+      "seed": 556938650,
+      "params": {
+        "corruption": "shape_mismatch"
+      },
+      "start_delay_seconds": 39,
+      "distractor": {
+        "kind": "low_severity_alert",
+        "params": {},
+        "expected_alert": "DriftMonitorStale"
+      }
+    },
+    {
+      "incident_id": "compose-heldout-F2-08",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F2",
+      "seed": 556938651,
+      "params": {
+        "corruption": "nan_weights"
+      },
+      "start_delay_seconds": 2,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F2-09",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F2",
+      "seed": 556938652,
+      "params": {
+        "corruption": "nan_weights"
+      },
+      "start_delay_seconds": 55,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-dev-F3-00",
+      "backend": "compose",
+      "split": "dev",
+      "fault_id": "F3",
+      "seed": 858712570,
+      "params": {
+        "stop_signal": "SIGTERM"
+      },
+      "start_delay_seconds": 5,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-dev-F3-01",
+      "backend": "compose",
+      "split": "dev",
+      "fault_id": "F3",
+      "seed": 858712571,
+      "params": {
+        "stop_signal": "SIGKILL"
+      },
+      "start_delay_seconds": 11,
+      "distractor": {
+        "kind": "low_severity_alert",
+        "params": {},
+        "expected_alert": "DriftMonitorStale"
+      }
+    },
+    {
+      "incident_id": "compose-dev-F3-02",
+      "backend": "compose",
+      "split": "dev",
+      "fault_id": "F3",
+      "seed": 858712572,
+      "params": {
+        "stop_signal": "SIGKILL"
+      },
+      "start_delay_seconds": 34,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-dev-F3-03",
+      "backend": "compose",
+      "split": "dev",
+      "fault_id": "F3",
+      "seed": 858712573,
+      "params": {
+        "stop_signal": "SIGKILL"
+      },
+      "start_delay_seconds": 2,
+      "distractor": {
+        "kind": "noisy_logs",
+        "params": {
+          "service": "drift-monitor",
+          "lines": 8
+        },
+        "expected_alert": null
+      }
+    },
+    {
+      "incident_id": "compose-heldout-F3-00",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F3",
+      "seed": 1017887878,
+      "params": {
+        "stop_signal": "SIGTERM"
+      },
+      "start_delay_seconds": 0,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F3-01",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F3",
+      "seed": 1017887879,
+      "params": {
+        "stop_signal": "SIGKILL"
+      },
+      "start_delay_seconds": 33,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F3-02",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F3",
+      "seed": 1017887880,
+      "params": {
+        "stop_signal": "SIGKILL"
+      },
+      "start_delay_seconds": 53,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F3-03",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F3",
+      "seed": 1017887881,
+      "params": {
+        "stop_signal": "SIGKILL"
+      },
+      "start_delay_seconds": 26,
+      "distractor": {
+        "kind": "low_severity_alert",
+        "params": {},
+        "expected_alert": "DriftMonitorStale"
+      }
+    },
+    {
+      "incident_id": "compose-heldout-F3-04",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F3",
+      "seed": 1017887882,
+      "params": {
+        "stop_signal": "SIGKILL"
+      },
+      "start_delay_seconds": 57,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F3-05",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F3",
+      "seed": 1017887883,
+      "params": {
+        "stop_signal": "SIGTERM"
+      },
+      "start_delay_seconds": 54,
+      "distractor": {
+        "kind": "low_severity_alert",
+        "params": {},
+        "expected_alert": "DriftMonitorStale"
+      }
+    },
+    {
+      "incident_id": "compose-heldout-F3-06",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F3",
+      "seed": 1017887884,
+      "params": {
+        "stop_signal": "SIGTERM"
+      },
+      "start_delay_seconds": 22,
+      "distractor": {
+        "kind": "noisy_logs",
+        "params": {
+          "service": "traffic-gen",
+          "lines": 15
+        },
+        "expected_alert": null
+      }
+    },
+    {
+      "incident_id": "compose-heldout-F3-07",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F3",
+      "seed": 1017887885,
+      "params": {
+        "stop_signal": "SIGKILL"
+      },
+      "start_delay_seconds": 3,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F3-08",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F3",
+      "seed": 1017887886,
+      "params": {
+        "stop_signal": "SIGKILL"
+      },
+      "start_delay_seconds": 53,
+      "distractor": {
+        "kind": "low_severity_alert",
+        "params": {},
+        "expected_alert": "DriftMonitorStale"
+      }
+    },
+    {
+      "incident_id": "compose-heldout-F3-09",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F3",
+      "seed": 1017887887,
+      "params": {
+        "stop_signal": "SIGTERM"
+      },
+      "start_delay_seconds": 22,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-dev-F4-00",
+      "backend": "compose",
+      "split": "dev",
+      "fault_id": "F4",
+      "seed": 1153212491,
+      "params": {
+        "invalid_fraction": 0.287
+      },
+      "start_delay_seconds": 37,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-dev-F4-01",
+      "backend": "compose",
+      "split": "dev",
+      "fault_id": "F4",
+      "seed": 1153212492,
+      "params": {
+        "invalid_fraction": 0.897
+      },
+      "start_delay_seconds": 55,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-dev-F4-02",
+      "backend": "compose",
+      "split": "dev",
+      "fault_id": "F4",
+      "seed": 1153212493,
+      "params": {
+        "invalid_fraction": 0.308
+      },
+      "start_delay_seconds": 38,
+      "distractor": {
+        "kind": "low_severity_alert",
+        "params": {},
+        "expected_alert": "DriftMonitorStale"
+      }
+    },
+    {
+      "incident_id": "compose-dev-F4-03",
+      "backend": "compose",
+      "split": "dev",
+      "fault_id": "F4",
+      "seed": 1153212494,
+      "params": {
+        "invalid_fraction": 0.443
+      },
+      "start_delay_seconds": 58,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F4-00",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F4",
+      "seed": 1478837113,
+      "params": {
+        "invalid_fraction": 0.274
+      },
+      "start_delay_seconds": 40,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F4-01",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F4",
+      "seed": 1478837114,
+      "params": {
+        "invalid_fraction": 0.528
+      },
+      "start_delay_seconds": 44,
+      "distractor": {
+        "kind": "low_severity_alert",
+        "params": {},
+        "expected_alert": "DriftMonitorStale"
+      }
+    },
+    {
+      "incident_id": "compose-heldout-F4-02",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F4",
+      "seed": 1478837115,
+      "params": {
+        "invalid_fraction": 0.321
+      },
+      "start_delay_seconds": 9,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F4-03",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F4",
+      "seed": 1478837116,
+      "params": {
+        "invalid_fraction": 0.814
+      },
+      "start_delay_seconds": 9,
+      "distractor": {
+        "kind": "low_severity_alert",
+        "params": {},
+        "expected_alert": "DriftMonitorStale"
+      }
+    },
+    {
+      "incident_id": "compose-heldout-F4-04",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F4",
+      "seed": 1478837117,
+      "params": {
+        "invalid_fraction": 0.586
+      },
+      "start_delay_seconds": 57,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F4-05",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F4",
+      "seed": 1478837118,
+      "params": {
+        "invalid_fraction": 0.673
+      },
+      "start_delay_seconds": 23,
+      "distractor": {
+        "kind": "noisy_logs",
+        "params": {
+          "service": "retrain-job",
+          "lines": 17
+        },
+        "expected_alert": null
+      }
+    },
+    {
+      "incident_id": "compose-heldout-F4-06",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F4",
+      "seed": 1478837119,
+      "params": {
+        "invalid_fraction": 0.903
+      },
+      "start_delay_seconds": 50,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F4-07",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F4",
+      "seed": 1478837120,
+      "params": {
+        "invalid_fraction": 0.592
+      },
+      "start_delay_seconds": 37,
+      "distractor": {
+        "kind": "noisy_logs",
+        "params": {
+          "service": "drift-monitor",
+          "lines": 8
+        },
+        "expected_alert": null
+      }
+    },
+    {
+      "incident_id": "compose-heldout-F4-08",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F4",
+      "seed": 1478837121,
+      "params": {
+        "invalid_fraction": 0.922
+      },
+      "start_delay_seconds": 49,
+      "distractor": {
+        "kind": "noisy_logs",
+        "params": {
+          "service": "drift-monitor",
+          "lines": 8
+        },
+        "expected_alert": null
+      }
+    },
+    {
+      "incident_id": "compose-heldout-F4-09",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F4",
+      "seed": 1478837122,
+      "params": {
+        "invalid_fraction": 0.253
+      },
+      "start_delay_seconds": 49,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-dev-F5-00",
+      "backend": "compose",
+      "split": "dev",
+      "fault_id": "F5",
+      "seed": 1447712412,
+      "params": {
+        "rate_multiplier": 5.057
+      },
+      "start_delay_seconds": 52,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-dev-F5-01",
+      "backend": "compose",
+      "split": "dev",
+      "fault_id": "F5",
+      "seed": 1447712413,
+      "params": {
+        "rate_multiplier": 5.116
+      },
+      "start_delay_seconds": 0,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-dev-F5-02",
+      "backend": "compose",
+      "split": "dev",
+      "fault_id": "F5",
+      "seed": 1447712414,
+      "params": {
+        "rate_multiplier": 5.324
+      },
+      "start_delay_seconds": 58,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-dev-F5-03",
+      "backend": "compose",
+      "split": "dev",
+      "fault_id": "F5",
+      "seed": 1447712415,
+      "params": {
+        "rate_multiplier": 5.029
+      },
+      "start_delay_seconds": 30,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F5-00",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F5",
+      "seed": 1939786348,
+      "params": {
+        "rate_multiplier": 5.412
+      },
+      "start_delay_seconds": 52,
+      "distractor": {
+        "kind": "low_severity_alert",
+        "params": {},
+        "expected_alert": "DriftMonitorStale"
+      }
+    },
+    {
+      "incident_id": "compose-heldout-F5-01",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F5",
+      "seed": 1939786349,
+      "params": {
+        "rate_multiplier": 4.966
+      },
+      "start_delay_seconds": 36,
+      "distractor": {
+        "kind": "low_severity_alert",
+        "params": {},
+        "expected_alert": "DriftMonitorStale"
+      }
+    },
+    {
+      "incident_id": "compose-heldout-F5-02",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F5",
+      "seed": 1939786350,
+      "params": {
+        "rate_multiplier": 4.947
+      },
+      "start_delay_seconds": 59,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F5-03",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F5",
+      "seed": 1939786351,
+      "params": {
+        "rate_multiplier": 4.561
+      },
+      "start_delay_seconds": 22,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F5-04",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F5",
+      "seed": 1939786352,
+      "params": {
+        "rate_multiplier": 4.93
+      },
+      "start_delay_seconds": 45,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F5-05",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F5",
+      "seed": 1939786353,
+      "params": {
+        "rate_multiplier": 4.636
+      },
+      "start_delay_seconds": 24,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F5-06",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F5",
+      "seed": 1939786354,
+      "params": {
+        "rate_multiplier": 4.964
+      },
+      "start_delay_seconds": 6,
+      "distractor": {
+        "kind": "low_severity_alert",
+        "params": {},
+        "expected_alert": "DriftMonitorStale"
+      }
+    },
+    {
+      "incident_id": "compose-heldout-F5-07",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F5",
+      "seed": 1939786355,
+      "params": {
+        "rate_multiplier": 5.482
+      },
+      "start_delay_seconds": 35,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F5-08",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F5",
+      "seed": 1939786356,
+      "params": {
+        "rate_multiplier": 4.984
+      },
+      "start_delay_seconds": 22,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F5-09",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F5",
+      "seed": 1939786357,
+      "params": {
+        "rate_multiplier": 4.833
+      },
+      "start_delay_seconds": 30,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-dev-F6-00",
+      "backend": "compose",
+      "split": "dev",
+      "fault_id": "F6",
+      "seed": 1742212333,
+      "params": {
+        "shift_sigma": 1.213
+      },
+      "start_delay_seconds": 27,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-dev-F6-01",
+      "backend": "compose",
+      "split": "dev",
+      "fault_id": "F6",
+      "seed": 1742212334,
+      "params": {
+        "shift_sigma": 1.87
+      },
+      "start_delay_seconds": 19,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-dev-F6-02",
+      "backend": "compose",
+      "split": "dev",
+      "fault_id": "F6",
+      "seed": 1742212335,
+      "params": {
+        "shift_sigma": 2.689
+      },
+      "start_delay_seconds": 10,
+      "distractor": {
+        "kind": "noisy_logs",
+        "params": {
+          "service": "retrain-job",
+          "lines": 9
+        },
+        "expected_alert": null
+      }
+    },
+    {
+      "incident_id": "compose-dev-F6-03",
+      "backend": "compose",
+      "split": "dev",
+      "fault_id": "F6",
+      "seed": 1742212336,
+      "params": {
+        "shift_sigma": 2.835
+      },
+      "start_delay_seconds": 10,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F6-00",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F6",
+      "seed": 253251936,
+      "params": {
+        "shift_sigma": 1.078
+      },
+      "start_delay_seconds": 12,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F6-01",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F6",
+      "seed": 253251937,
+      "params": {
+        "shift_sigma": 1.29
+      },
+      "start_delay_seconds": 11,
+      "distractor": {
+        "kind": "noisy_logs",
+        "params": {
+          "service": "retrain-job",
+          "lines": 20
+        },
+        "expected_alert": null
+      }
+    },
+    {
+      "incident_id": "compose-heldout-F6-02",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F6",
+      "seed": 253251938,
+      "params": {
+        "shift_sigma": 1.777
+      },
+      "start_delay_seconds": 19,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F6-03",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F6",
+      "seed": 253251939,
+      "params": {
+        "shift_sigma": 1.854
+      },
+      "start_delay_seconds": 38,
+      "distractor": {
+        "kind": "noisy_logs",
+        "params": {
+          "service": "drift-monitor",
+          "lines": 14
+        },
+        "expected_alert": null
+      }
+    },
+    {
+      "incident_id": "compose-heldout-F6-04",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F6",
+      "seed": 253251940,
+      "params": {
+        "shift_sigma": 1.995
+      },
+      "start_delay_seconds": 9,
+      "distractor": {
+        "kind": "noisy_logs",
+        "params": {
+          "service": "retrain-job",
+          "lines": 16
+        },
+        "expected_alert": null
+      }
+    },
+    {
+      "incident_id": "compose-heldout-F6-05",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F6",
+      "seed": 253251941,
+      "params": {
+        "shift_sigma": 1.924
+      },
+      "start_delay_seconds": 23,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F6-06",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F6",
+      "seed": 253251942,
+      "params": {
+        "shift_sigma": 2.016
+      },
+      "start_delay_seconds": 59,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F6-07",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F6",
+      "seed": 253251943,
+      "params": {
+        "shift_sigma": 2.694
+      },
+      "start_delay_seconds": 16,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F6-08",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F6",
+      "seed": 253251944,
+      "params": {
+        "shift_sigma": 2.183
+      },
+      "start_delay_seconds": 47,
+      "distractor": {
+        "kind": "noisy_logs",
+        "params": {
+          "service": "drift-monitor",
+          "lines": 11
+        },
+        "expected_alert": null
+      }
+    },
+    {
+      "incident_id": "compose-heldout-F6-09",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F6",
+      "seed": 253251945,
+      "params": {
+        "shift_sigma": 2.567
+      },
+      "start_delay_seconds": 60,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-dev-F7-00",
+      "backend": "compose",
+      "split": "dev",
+      "fault_id": "F7",
+      "seed": 2036712254,
+      "params": {
+        "stop_signal": "SIGTERM"
+      },
+      "start_delay_seconds": 33,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-dev-F7-01",
+      "backend": "compose",
+      "split": "dev",
+      "fault_id": "F7",
+      "seed": 2036712255,
+      "params": {
+        "stop_signal": "SIGTERM"
+      },
+      "start_delay_seconds": 41,
+      "distractor": {
+        "kind": "noisy_logs",
+        "params": {
+          "service": "traffic-gen",
+          "lines": 11
+        },
+        "expected_alert": null
+      }
+    },
+    {
+      "incident_id": "compose-dev-F7-02",
+      "backend": "compose",
+      "split": "dev",
+      "fault_id": "F7",
+      "seed": 2036712256,
+      "params": {
+        "stop_signal": "SIGKILL"
+      },
+      "start_delay_seconds": 14,
+      "distractor": {
+        "kind": "low_severity_alert",
+        "params": {},
+        "expected_alert": "DriftMonitorStale"
+      }
+    },
+    {
+      "incident_id": "compose-dev-F7-03",
+      "backend": "compose",
+      "split": "dev",
+      "fault_id": "F7",
+      "seed": 2036712257,
+      "params": {
+        "stop_signal": "SIGKILL"
+      },
+      "start_delay_seconds": 44,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F7-00",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F7",
+      "seed": 714201171,
+      "params": {
+        "stop_signal": "SIGKILL"
+      },
+      "start_delay_seconds": 4,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F7-01",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F7",
+      "seed": 714201172,
+      "params": {
+        "stop_signal": "SIGKILL"
+      },
+      "start_delay_seconds": 29,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F7-02",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F7",
+      "seed": 714201173,
+      "params": {
+        "stop_signal": "SIGTERM"
+      },
+      "start_delay_seconds": 9,
+      "distractor": {
+        "kind": "noisy_logs",
+        "params": {
+          "service": "traffic-gen",
+          "lines": 20
+        },
+        "expected_alert": null
+      }
+    },
+    {
+      "incident_id": "compose-heldout-F7-03",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F7",
+      "seed": 714201174,
+      "params": {
+        "stop_signal": "SIGTERM"
+      },
+      "start_delay_seconds": 19,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F7-04",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F7",
+      "seed": 714201175,
+      "params": {
+        "stop_signal": "SIGTERM"
+      },
+      "start_delay_seconds": 30,
+      "distractor": {
+        "kind": "low_severity_alert",
+        "params": {},
+        "expected_alert": "DriftMonitorStale"
+      }
+    },
+    {
+      "incident_id": "compose-heldout-F7-05",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F7",
+      "seed": 714201176,
+      "params": {
+        "stop_signal": "SIGTERM"
+      },
+      "start_delay_seconds": 54,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F7-06",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F7",
+      "seed": 714201177,
+      "params": {
+        "stop_signal": "SIGTERM"
+      },
+      "start_delay_seconds": 1,
+      "distractor": {
+        "kind": "noisy_logs",
+        "params": {
+          "service": "traffic-gen",
+          "lines": 9
+        },
+        "expected_alert": null
+      }
+    },
+    {
+      "incident_id": "compose-heldout-F7-07",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F7",
+      "seed": 714201178,
+      "params": {
+        "stop_signal": "SIGTERM"
+      },
+      "start_delay_seconds": 29,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F7-08",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F7",
+      "seed": 714201179,
+      "params": {
+        "stop_signal": "SIGTERM"
+      },
+      "start_delay_seconds": 3,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F7-09",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F7",
+      "seed": 714201180,
+      "params": {
+        "stop_signal": "SIGKILL"
+      },
+      "start_delay_seconds": 19,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-dev-F8-00",
+      "backend": "compose",
+      "split": "dev",
+      "fault_id": "F8",
+      "seed": 183728528,
+      "params": {
+        "leak_mb_per_second": 7.275
+      },
+      "start_delay_seconds": 7,
+      "distractor": {
+        "kind": "low_severity_alert",
+        "params": {},
+        "expected_alert": "DriftMonitorStale"
+      }
+    },
+    {
+      "incident_id": "compose-dev-F8-01",
+      "backend": "compose",
+      "split": "dev",
+      "fault_id": "F8",
+      "seed": 183728529,
+      "params": {
+        "leak_mb_per_second": 4.723
+      },
+      "start_delay_seconds": 59,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-dev-F8-02",
+      "backend": "compose",
+      "split": "dev",
+      "fault_id": "F8",
+      "seed": 183728530,
+      "params": {
+        "leak_mb_per_second": 3.467
+      },
+      "start_delay_seconds": 31,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-dev-F8-03",
+      "backend": "compose",
+      "split": "dev",
+      "fault_id": "F8",
+      "seed": 183728531,
+      "params": {
+        "leak_mb_per_second": 5.708
+      },
+      "start_delay_seconds": 48,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F8-00",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F8",
+      "seed": 1175150406,
+      "params": {
+        "leak_mb_per_second": 3.983
+      },
+      "start_delay_seconds": 24,
+      "distractor": {
+        "kind": "low_severity_alert",
+        "params": {},
+        "expected_alert": "DriftMonitorStale"
+      }
+    },
+    {
+      "incident_id": "compose-heldout-F8-01",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F8",
+      "seed": 1175150407,
+      "params": {
+        "leak_mb_per_second": 7.349
+      },
+      "start_delay_seconds": 17,
+      "distractor": {
+        "kind": "noisy_logs",
+        "params": {
+          "service": "traffic-gen",
+          "lines": 14
+        },
+        "expected_alert": null
+      }
+    },
+    {
+      "incident_id": "compose-heldout-F8-02",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F8",
+      "seed": 1175150408,
+      "params": {
+        "leak_mb_per_second": 7.305
+      },
+      "start_delay_seconds": 7,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F8-03",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F8",
+      "seed": 1175150409,
+      "params": {
+        "leak_mb_per_second": 5.872
+      },
+      "start_delay_seconds": 10,
+      "distractor": {
+        "kind": "noisy_logs",
+        "params": {
+          "service": "traffic-gen",
+          "lines": 6
+        },
+        "expected_alert": null
+      }
+    },
+    {
+      "incident_id": "compose-heldout-F8-04",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F8",
+      "seed": 1175150410,
+      "params": {
+        "leak_mb_per_second": 4.672
+      },
+      "start_delay_seconds": 32,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F8-05",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F8",
+      "seed": 1175150411,
+      "params": {
+        "leak_mb_per_second": 5.469
+      },
+      "start_delay_seconds": 42,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F8-06",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F8",
+      "seed": 1175150412,
+      "params": {
+        "leak_mb_per_second": 2.524
+      },
+      "start_delay_seconds": 37,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F8-07",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F8",
+      "seed": 1175150413,
+      "params": {
+        "leak_mb_per_second": 7.777
+      },
+      "start_delay_seconds": 0,
+      "distractor": null
+    },
+    {
+      "incident_id": "compose-heldout-F8-08",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F8",
+      "seed": 1175150414,
+      "params": {
+        "leak_mb_per_second": 4.23
+      },
+      "start_delay_seconds": 27,
+      "distractor": {
+        "kind": "noisy_logs",
+        "params": {
+          "service": "drift-monitor",
+          "lines": 16
+        },
+        "expected_alert": null
+      }
+    },
+    {
+      "incident_id": "compose-heldout-F8-09",
+      "backend": "compose",
+      "split": "heldout",
+      "fault_id": "F8",
+      "seed": 1175150415,
+      "params": {
+        "leak_mb_per_second": 5.486
+      },
+      "start_delay_seconds": 41,
+      "distractor": {
+        "kind": "noisy_logs",
+        "params": {
+          "service": "retrain-job",
+          "lines": 12
+        },
+        "expected_alert": null
+      }
+    },
+    {
+      "incident_id": "kubernetes-heldout-F1-00",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F1",
+      "seed": 1636715404,
+      "params": {
+        "latency_ms": 1092
+      },
+      "start_delay_seconds": 3,
+      "distractor": null
+    },
+    {
+      "incident_id": "kubernetes-heldout-F1-01",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F1",
+      "seed": 1636715405,
+      "params": {
+        "latency_ms": 957
+      },
+      "start_delay_seconds": 22,
+      "distractor": null
+    },
+    {
+      "incident_id": "kubernetes-heldout-F1-02",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F1",
+      "seed": 1636715406,
+      "params": {
+        "latency_ms": 1227
+      },
+      "start_delay_seconds": 25,
+      "distractor": null
+    },
+    {
+      "incident_id": "kubernetes-heldout-F1-03",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F1",
+      "seed": 1636715407,
+      "params": {
+        "latency_ms": 1427
+      },
+      "start_delay_seconds": 20,
+      "distractor": null
+    },
+    {
+      "incident_id": "kubernetes-heldout-F2-00",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F2",
+      "seed": 2097664639,
+      "params": {
+        "corruption": "nan_weights"
+      },
+      "start_delay_seconds": 44,
+      "distractor": null
+    },
+    {
+      "incident_id": "kubernetes-heldout-F2-01",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F2",
+      "seed": 2097664640,
+      "params": {
+        "corruption": "nan_weights"
+      },
+      "start_delay_seconds": 49,
+      "distractor": null
+    },
+    {
+      "incident_id": "kubernetes-heldout-F2-02",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F2",
+      "seed": 2097664641,
+      "params": {
+        "corruption": "nan_weights"
+      },
+      "start_delay_seconds": 14,
+      "distractor": null
+    },
+    {
+      "incident_id": "kubernetes-heldout-F2-03",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F2",
+      "seed": 2097664642,
+      "params": {
+        "corruption": "shape_mismatch"
+      },
+      "start_delay_seconds": 58,
+      "distractor": null
+    },
+    {
+      "incident_id": "kubernetes-heldout-F3-00",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F3",
+      "seed": 411130227,
+      "params": {
+        "stop_signal": "SIGTERM"
+      },
+      "start_delay_seconds": 41,
+      "distractor": null
+    },
+    {
+      "incident_id": "kubernetes-heldout-F3-01",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F3",
+      "seed": 411130228,
+      "params": {
+        "stop_signal": "SIGKILL"
+      },
+      "start_delay_seconds": 32,
+      "distractor": null
+    },
+    {
+      "incident_id": "kubernetes-heldout-F3-02",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F3",
+      "seed": 411130229,
+      "params": {
+        "stop_signal": "SIGKILL"
+      },
+      "start_delay_seconds": 42,
+      "distractor": {
+        "kind": "low_severity_alert",
+        "params": {},
+        "expected_alert": "DriftMonitorStale"
+      }
+    },
+    {
+      "incident_id": "kubernetes-heldout-F3-03",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F3",
+      "seed": 411130230,
+      "params": {
+        "stop_signal": "SIGTERM"
+      },
+      "start_delay_seconds": 37,
+      "distractor": null
+    },
+    {
+      "incident_id": "kubernetes-heldout-F4-00",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F4",
+      "seed": 872079462,
+      "params": {
+        "invalid_fraction": 0.676
+      },
+      "start_delay_seconds": 59,
+      "distractor": {
+        "kind": "low_severity_alert",
+        "params": {},
+        "expected_alert": "DriftMonitorStale"
+      }
+    },
+    {
+      "incident_id": "kubernetes-heldout-F4-01",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F4",
+      "seed": 872079463,
+      "params": {
+        "invalid_fraction": 0.794
+      },
+      "start_delay_seconds": 33,
+      "distractor": null
+    },
+    {
+      "incident_id": "kubernetes-heldout-F4-02",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F4",
+      "seed": 872079464,
+      "params": {
+        "invalid_fraction": 0.95
+      },
+      "start_delay_seconds": 8,
+      "distractor": null
+    },
+    {
+      "incident_id": "kubernetes-heldout-F4-03",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F4",
+      "seed": 872079465,
+      "params": {
+        "invalid_fraction": 0.937
+      },
+      "start_delay_seconds": 35,
+      "distractor": null
+    },
+    {
+      "incident_id": "kubernetes-heldout-F5-00",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F5",
+      "seed": 1333028697,
+      "params": {
+        "rate_multiplier": 5.113
+      },
+      "start_delay_seconds": 12,
+      "distractor": {
+        "kind": "noisy_logs",
+        "params": {
+          "service": "drift-monitor",
+          "lines": 14
+        },
+        "expected_alert": null
+      }
+    },
+    {
+      "incident_id": "kubernetes-heldout-F5-01",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F5",
+      "seed": 1333028698,
+      "params": {
+        "rate_multiplier": 4.738
+      },
+      "start_delay_seconds": 16,
+      "distractor": null
+    },
+    {
+      "incident_id": "kubernetes-heldout-F5-02",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F5",
+      "seed": 1333028699,
+      "params": {
+        "rate_multiplier": 4.506
+      },
+      "start_delay_seconds": 44,
+      "distractor": null
+    },
+    {
+      "incident_id": "kubernetes-heldout-F5-03",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F5",
+      "seed": 1333028700,
+      "params": {
+        "rate_multiplier": 4.52
+      },
+      "start_delay_seconds": 38,
+      "distractor": {
+        "kind": "noisy_logs",
+        "params": {
+          "service": "drift-monitor",
+          "lines": 16
+        },
+        "expected_alert": null
+      }
+    },
+    {
+      "incident_id": "kubernetes-heldout-F6-00",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F6",
+      "seed": 1793977932,
+      "params": {
+        "shift_sigma": 1.666
+      },
+      "start_delay_seconds": 34,
+      "distractor": {
+        "kind": "noisy_logs",
+        "params": {
+          "service": "drift-monitor",
+          "lines": 10
+        },
+        "expected_alert": null
+      }
+    },
+    {
+      "incident_id": "kubernetes-heldout-F6-01",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F6",
+      "seed": 1793977933,
+      "params": {
+        "shift_sigma": 1.273
+      },
+      "start_delay_seconds": 36,
+      "distractor": {
+        "kind": "noisy_logs",
+        "params": {
+          "service": "retrain-job",
+          "lines": 15
+        },
+        "expected_alert": null
+      }
+    },
+    {
+      "incident_id": "kubernetes-heldout-F6-02",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F6",
+      "seed": 1793977934,
+      "params": {
+        "shift_sigma": 1.877
+      },
+      "start_delay_seconds": 22,
+      "distractor": null
+    },
+    {
+      "incident_id": "kubernetes-heldout-F6-03",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F6",
+      "seed": 1793977935,
+      "params": {
+        "shift_sigma": 2.787
+      },
+      "start_delay_seconds": 22,
+      "distractor": null
+    },
+    {
+      "incident_id": "kubernetes-heldout-F7-00",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F7",
+      "seed": 107443520,
+      "params": {
+        "stop_signal": "SIGKILL"
+      },
+      "start_delay_seconds": 8,
+      "distractor": {
+        "kind": "low_severity_alert",
+        "params": {},
+        "expected_alert": "DriftMonitorStale"
+      }
+    },
+    {
+      "incident_id": "kubernetes-heldout-F7-01",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F7",
+      "seed": 107443521,
+      "params": {
+        "stop_signal": "SIGTERM"
+      },
+      "start_delay_seconds": 58,
+      "distractor": null
+    },
+    {
+      "incident_id": "kubernetes-heldout-F7-02",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F7",
+      "seed": 107443522,
+      "params": {
+        "stop_signal": "SIGKILL"
+      },
+      "start_delay_seconds": 29,
+      "distractor": null
+    },
+    {
+      "incident_id": "kubernetes-heldout-F7-03",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F7",
+      "seed": 107443523,
+      "params": {
+        "stop_signal": "SIGKILL"
+      },
+      "start_delay_seconds": 10,
+      "distractor": {
+        "kind": "low_severity_alert",
+        "params": {},
+        "expected_alert": "DriftMonitorStale"
+      }
+    },
+    {
+      "incident_id": "kubernetes-heldout-F8-00",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F8",
+      "seed": 568392755,
+      "params": {
+        "leak_mb_per_second": 6.545
+      },
+      "start_delay_seconds": 4,
+      "distractor": null
+    },
+    {
+      "incident_id": "kubernetes-heldout-F8-01",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F8",
+      "seed": 568392756,
+      "params": {
+        "leak_mb_per_second": 6.467
+      },
+      "start_delay_seconds": 33,
+      "distractor": {
+        "kind": "noisy_logs",
+        "params": {
+          "service": "retrain-job",
+          "lines": 15
+        },
+        "expected_alert": null
+      }
+    },
+    {
+      "incident_id": "kubernetes-heldout-F8-02",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F8",
+      "seed": 568392757,
+      "params": {
+        "leak_mb_per_second": 6.393
+      },
+      "start_delay_seconds": 42,
+      "distractor": null
+    },
+    {
+      "incident_id": "kubernetes-heldout-F8-03",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F8",
+      "seed": 568392758,
+      "params": {
+        "leak_mb_per_second": 4.599
+      },
+      "start_delay_seconds": 40,
+      "distractor": {
+        "kind": "low_severity_alert",
+        "params": {},
+        "expected_alert": "DriftMonitorStale"
+      }
+    },
+    {
+      "incident_id": "kubernetes-heldout-F9-00",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F9",
+      "seed": 1029341990,
+      "params": {
+        "bad_refresh_interval": "0x1e"
+      },
+      "start_delay_seconds": 42,
+      "distractor": null
+    },
+    {
+      "incident_id": "kubernetes-heldout-F9-01",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F9",
+      "seed": 1029341991,
+      "params": {
+        "bad_refresh_interval": "0x1e"
+      },
+      "start_delay_seconds": 45,
+      "distractor": null
+    },
+    {
+      "incident_id": "kubernetes-heldout-F9-02",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F9",
+      "seed": 1029341992,
+      "params": {
+        "bad_refresh_interval": "0x1e"
+      },
+      "start_delay_seconds": 40,
+      "distractor": {
+        "kind": "noisy_logs",
+        "params": {
+          "service": "retrain-job",
+          "lines": 8
+        },
+        "expected_alert": null
+      }
+    },
+    {
+      "incident_id": "kubernetes-heldout-F9-03",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F9",
+      "seed": 1029341993,
+      "params": {
+        "bad_refresh_interval": "thirty"
+      },
+      "start_delay_seconds": 49,
+      "distractor": {
+        "kind": "noisy_logs",
+        "params": {
+          "service": "drift-monitor",
+          "lines": 9
+        },
+        "expected_alert": null
+      }
+    },
+    {
+      "incident_id": "kubernetes-heldout-F10-00",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F10",
+      "seed": 956494696,
+      "params": {
+        "memory_limit_mib": 189
+      },
+      "start_delay_seconds": 53,
+      "distractor": null
+    },
+    {
+      "incident_id": "kubernetes-heldout-F10-01",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F10",
+      "seed": 956494697,
+      "params": {
+        "memory_limit_mib": 161
+      },
+      "start_delay_seconds": 27,
+      "distractor": null
+    },
+    {
+      "incident_id": "kubernetes-heldout-F10-02",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F10",
+      "seed": 956494698,
+      "params": {
+        "memory_limit_mib": 215
+      },
+      "start_delay_seconds": 11,
+      "distractor": null
+    },
+    {
+      "incident_id": "kubernetes-heldout-F10-03",
+      "backend": "kubernetes",
+      "split": "heldout",
+      "fault_id": "F10",
+      "seed": 956494699,
+      "params": {
+        "memory_limit_mib": 199
+      },
+      "start_delay_seconds": 30,
+      "distractor": {
+        "kind": "low_severity_alert",
+        "params": {},
+        "expected_alert": "DriftMonitorStale"
+      }
+    },
+    {
+      "incident_id": "pushgateway-dev-serving_latency_spike-00",
+      "backend": "pushgateway",
+      "split": "dev",
+      "scenario": "serving_latency_spike",
+      "seed": 459427072,
+      "params": {
+        "value_multiplier": 1.006
+      }
+    },
+    {
+      "incident_id": "pushgateway-dev-serving_latency_spike-01",
+      "backend": "pushgateway",
+      "split": "dev",
+      "scenario": "serving_latency_spike",
+      "seed": 459427073,
+      "params": {
+        "value_multiplier": 1.728
+      }
+    },
+    {
+      "incident_id": "pushgateway-heldout-serving_latency_spike-00",
+      "backend": "pushgateway",
+      "split": "heldout",
+      "scenario": "serving_latency_spike",
+      "seed": 710856520,
+      "params": {
+        "value_multiplier": 1.886
+      }
+    },
+    {
+      "incident_id": "pushgateway-heldout-serving_latency_spike-01",
+      "backend": "pushgateway",
+      "split": "heldout",
+      "scenario": "serving_latency_spike",
+      "seed": 710856521,
+      "params": {
+        "value_multiplier": 1.379
+      }
+    },
+    {
+      "incident_id": "pushgateway-heldout-serving_latency_spike-02",
+      "backend": "pushgateway",
+      "split": "heldout",
+      "scenario": "serving_latency_spike",
+      "seed": 710856522,
+      "params": {
+        "value_multiplier": 1.633
+      }
+    },
+    {
+      "incident_id": "pushgateway-dev-drift_detected-00",
+      "backend": "pushgateway",
+      "split": "dev",
+      "scenario": "drift_detected",
+      "seed": 1267673281,
+      "params": {
+        "value_multiplier": 1.515
+      }
+    },
+    {
+      "incident_id": "pushgateway-dev-drift_detected-01",
+      "backend": "pushgateway",
+      "split": "dev",
+      "scenario": "drift_detected",
+      "seed": 1267673282,
+      "params": {
+        "value_multiplier": 1.706
+      }
+    },
+    {
+      "incident_id": "pushgateway-heldout-drift_detected-00",
+      "backend": "pushgateway",
+      "split": "heldout",
+      "scenario": "drift_detected",
+      "seed": 766761105,
+      "params": {
+        "value_multiplier": 1.635
+      }
+    },
+    {
+      "incident_id": "pushgateway-heldout-drift_detected-01",
+      "backend": "pushgateway",
+      "split": "heldout",
+      "scenario": "drift_detected",
+      "seed": 766761106,
+      "params": {
+        "value_multiplier": 1.946
+      }
+    },
+    {
+      "incident_id": "pushgateway-heldout-drift_detected-02",
+      "backend": "pushgateway",
+      "split": "heldout",
+      "scenario": "drift_detected",
+      "seed": 766761107,
+      "params": {
+        "value_multiplier": 1.376
+      }
+    },
+    {
+      "incident_id": "pushgateway-dev-retraining_failure-00",
+      "backend": "pushgateway",
+      "split": "dev",
+      "scenario": "retraining_failure",
+      "seed": 304664659,
+      "params": {
+        "value_multiplier": 1.144
+      }
+    },
+    {
+      "incident_id": "pushgateway-dev-retraining_failure-01",
+      "backend": "pushgateway",
+      "split": "dev",
+      "scenario": "retraining_failure",
+      "seed": 304664660,
+      "params": {
+        "value_multiplier": 1.557
+      }
+    },
+    {
+      "incident_id": "pushgateway-heldout-retraining_failure-00",
+      "backend": "pushgateway",
+      "split": "heldout",
+      "scenario": "retraining_failure",
+      "seed": 922649989,
+      "params": {
+        "value_multiplier": 1.736
+      }
+    },
+    {
+      "incident_id": "pushgateway-heldout-retraining_failure-01",
+      "backend": "pushgateway",
+      "split": "heldout",
+      "scenario": "retraining_failure",
+      "seed": 922649990,
+      "params": {
+        "value_multiplier": 1.062
+      }
+    },
+    {
+      "incident_id": "pushgateway-heldout-retraining_failure-02",
+      "backend": "pushgateway",
+      "split": "heldout",
+      "scenario": "retraining_failure",
+      "seed": 922649991,
+      "params": {
+        "value_multiplier": 1.374
+      }
+    },
+    {
+      "incident_id": "pushgateway-dev-feature_staleness-00",
+      "backend": "pushgateway",
+      "split": "dev",
+      "scenario": "feature_staleness",
+      "seed": 1732673528,
+      "params": {
+        "value_multiplier": 1.258
+      }
+    },
+    {
+      "incident_id": "pushgateway-dev-feature_staleness-01",
+      "backend": "pushgateway",
+      "split": "dev",
+      "scenario": "feature_staleness",
+      "seed": 1732673529,
+      "params": {
+        "value_multiplier": 1.953
+      }
+    },
+    {
+      "incident_id": "pushgateway-heldout-feature_staleness-00",
+      "backend": "pushgateway",
+      "split": "heldout",
+      "scenario": "feature_staleness",
+      "seed": 2127533053,
+      "params": {
+        "value_multiplier": 1.418
+      }
+    },
+    {
+      "incident_id": "pushgateway-heldout-feature_staleness-01",
+      "backend": "pushgateway",
+      "split": "heldout",
+      "scenario": "feature_staleness",
+      "seed": 2127533054,
+      "params": {
+        "value_multiplier": 1.024
+      }
+    },
+    {
+      "incident_id": "pushgateway-heldout-feature_staleness-02",
+      "backend": "pushgateway",
+      "split": "heldout",
+      "scenario": "feature_staleness",
+      "seed": 2127533055,
+      "params": {
+        "value_multiplier": 1.798
+      }
+    },
+    {
+      "incident_id": "pushgateway-dev-retraining_checkpoint_missing-00",
+      "backend": "pushgateway",
+      "split": "dev",
+      "scenario": "retraining_checkpoint_missing",
+      "seed": 1171663463,
+      "params": {
+        "value_multiplier": 1.991
+      }
+    },
+    {
+      "incident_id": "pushgateway-dev-retraining_checkpoint_missing-01",
+      "backend": "pushgateway",
+      "split": "dev",
+      "scenario": "retraining_checkpoint_missing",
+      "seed": 1171663464,
+      "params": {
+        "value_multiplier": 1.491
+      }
+    },
+    {
+      "incident_id": "pushgateway-heldout-retraining_checkpoint_missing-00",
+      "backend": "pushgateway",
+      "split": "heldout",
+      "scenario": "retraining_checkpoint_missing",
+      "seed": 1190951520,
+      "params": {
+        "value_multiplier": 1.452
+      }
+    },
+    {
+      "incident_id": "pushgateway-heldout-retraining_checkpoint_missing-01",
+      "backend": "pushgateway",
+      "split": "heldout",
+      "scenario": "retraining_checkpoint_missing",
+      "seed": 1190951521,
+      "params": {
+        "value_multiplier": 1.102
+      }
+    },
+    {
+      "incident_id": "pushgateway-heldout-retraining_checkpoint_missing-02",
+      "backend": "pushgateway",
+      "split": "heldout",
+      "scenario": "retraining_checkpoint_missing",
+      "seed": 1190951522,
+      "params": {
+        "value_multiplier": 1.883
+      }
+    },
+    {
+      "incident_id": "pushgateway-dev-retraining_loss_divergence-00",
+      "backend": "pushgateway",
+      "split": "dev",
+      "scenario": "retraining_loss_divergence",
+      "seed": 235334317,
+      "params": {
+        "value_multiplier": 1.167
+      }
+    },
+    {
+      "incident_id": "pushgateway-dev-retraining_loss_divergence-01",
+      "backend": "pushgateway",
+      "split": "dev",
+      "scenario": "retraining_loss_divergence",
+      "seed": 235334318,
+      "params": {
+        "value_multiplier": 1.474
+      }
+    },
+    {
+      "incident_id": "pushgateway-heldout-retraining_loss_divergence-00",
+      "backend": "pushgateway",
+      "split": "heldout",
+      "scenario": "retraining_loss_divergence",
+      "seed": 1275184197,
+      "params": {
+        "value_multiplier": 1.079
+      }
+    },
+    {
+      "incident_id": "pushgateway-heldout-retraining_loss_divergence-01",
+      "backend": "pushgateway",
+      "split": "heldout",
+      "scenario": "retraining_loss_divergence",
+      "seed": 1275184198,
+      "params": {
+        "value_multiplier": 1.937
+      }
+    },
+    {
+      "incident_id": "pushgateway-heldout-retraining_loss_divergence-02",
+      "backend": "pushgateway",
+      "split": "heldout",
+      "scenario": "retraining_loss_divergence",
+      "seed": 1275184199,
+      "params": {
+        "value_multiplier": 1.506
+      }
+    },
+    {
+      "incident_id": "pushgateway-dev-feature_ttl_exceeded-00",
+      "backend": "pushgateway",
+      "split": "dev",
+      "scenario": "feature_ttl_exceeded",
+      "seed": 1723233773,
+      "params": {
+        "value_multiplier": 1.216
+      }
+    },
+    {
+      "incident_id": "pushgateway-dev-feature_ttl_exceeded-01",
+      "backend": "pushgateway",
+      "split": "dev",
+      "scenario": "feature_ttl_exceeded",
+      "seed": 1723233774,
+      "params": {
+        "value_multiplier": 1.454
+      }
+    },
+    {
+      "incident_id": "pushgateway-heldout-feature_ttl_exceeded-00",
+      "backend": "pushgateway",
+      "split": "heldout",
+      "scenario": "feature_ttl_exceeded",
+      "seed": 653644725,
+      "params": {
+        "value_multiplier": 1.415
+      }
+    },
+    {
+      "incident_id": "pushgateway-heldout-feature_ttl_exceeded-01",
+      "backend": "pushgateway",
+      "split": "heldout",
+      "scenario": "feature_ttl_exceeded",
+      "seed": 653644726,
+      "params": {
+        "value_multiplier": 1.628
+      }
+    },
+    {
+      "incident_id": "pushgateway-heldout-feature_ttl_exceeded-02",
+      "backend": "pushgateway",
+      "split": "heldout",
+      "scenario": "feature_ttl_exceeded",
+      "seed": 653644727,
+      "params": {
+        "value_multiplier": 1.854
+      }
+    },
+    {
+      "incident_id": "pushgateway-dev-high_error_rate-00",
+      "backend": "pushgateway",
+      "split": "dev",
+      "scenario": "high_error_rate",
+      "seed": 1860440836,
+      "params": {
+        "value_multiplier": 1.567
+      }
+    },
+    {
+      "incident_id": "pushgateway-dev-high_error_rate-01",
+      "backend": "pushgateway",
+      "split": "dev",
+      "scenario": "high_error_rate",
+      "seed": 1860440837,
+      "params": {
+        "value_multiplier": 1.737
+      }
+    },
+    {
+      "incident_id": "pushgateway-heldout-high_error_rate-00",
+      "backend": "pushgateway",
+      "split": "heldout",
+      "scenario": "high_error_rate",
+      "seed": 954007230,
+      "params": {
+        "value_multiplier": 1.58
+      }
+    },
+    {
+      "incident_id": "pushgateway-heldout-high_error_rate-01",
+      "backend": "pushgateway",
+      "split": "heldout",
+      "scenario": "high_error_rate",
+      "seed": 954007231,
+      "params": {
+        "value_multiplier": 1.646
+      }
+    },
+    {
+      "incident_id": "pushgateway-heldout-high_error_rate-02",
+      "backend": "pushgateway",
+      "split": "heldout",
+      "scenario": "high_error_rate",
+      "seed": 954007232,
+      "params": {
+        "value_multiplier": 1.987
+      }
+    }
+  ]
+}

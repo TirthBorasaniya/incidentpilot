@@ -1,0 +1,46 @@
+version: 1
+
+# ground truth for the original Pushgateway harness, used only by the P1 baseline.
+# labels map each scenario to the closest category, runbook, and allowlisted action;
+# they are the author's mapping of the scenario logs and should be reviewed
+scenarios:
+  serving_latency_spike:
+    expected_alerts: [ServingLatencyHigh]
+    root_cause_category: capacity
+    runbook: serving-latency-spike
+    action: {action: scale_service, params: {service: model-server, replicas: 3}}
+  drift_detected:
+    expected_alerts: [ModelDriftDetected]
+    root_cause_category: input_drift
+    runbook: model-drift
+    action: {action: escalate, params: {}}
+  retraining_failure:
+    expected_alerts: [RetrainingJobFailed]
+    root_cause_category: resource_limit
+    runbook: retraining-failure
+    action: {action: escalate, params: {}}
+  feature_staleness:
+    expected_alerts: [FeatureStalenessHigh]
+    root_cause_category: pipeline_stalled
+    runbook: feature-staleness
+    action: {action: escalate, params: {}}
+  retraining_checkpoint_missing:
+    expected_alerts: [RetrainingJobFailed]
+    root_cause_category: bad_config
+    runbook: checkpoint-missing
+    action: {action: escalate, params: {}}
+  retraining_loss_divergence:
+    expected_alerts: [RetrainingJobFailed]
+    root_cause_category: training_instability
+    runbook: loss-divergence
+    action: {action: pause_retraining, params: {}}
+  feature_ttl_exceeded:
+    expected_alerts: [FeatureStalenessHigh]
+    root_cause_category: bad_config
+    runbook: feast-ttl-exceeded
+    action: {action: escalate, params: {}}
+  high_error_rate:
+    expected_alerts: [ServingErrorRateHigh]
+    root_cause_category: data_quality
+    runbook: input-schema-violation
+    action: {action: rollback_model, params: {}}

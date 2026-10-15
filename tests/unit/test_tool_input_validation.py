@@ -8,8 +8,8 @@ import pytest
 
 os.environ.setdefault("LOG_DIR", "/tmp/incidentpilot-test-logs")
 
-from src.agent.tools.logs_tool import query_logs
-from src.agent.tools.validation import (
+from incidentpilot.tools.logs import query_logs
+from incidentpilot.tools.validation import (
     KNOWN_SERVICES_SET,
     ToolInputError,
     resolve_within_directory,

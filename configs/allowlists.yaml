@@ -1,0 +1,40 @@
+version: 1
+
+# services whose logs the agent may read, per deployment profile
+log_services:
+  pushgateway: [model-server, drift-monitor, retraining-pipeline, feast-server]
+  sandbox: [model-server, feature-worker, retrain-job, drift-monitor, traffic-gen]
+  kubernetes: [model-server, feature-worker, retrain-job, drift-monitor, traffic-gen]
+
+# services an alert may name in its `service` label; anything else is rejected at ingest
+alert_services:
+  pushgateway: [model-server, drift-monitor, retraining-pipeline, feast-server]
+  sandbox: [model-server, feature-worker, retrain-job, drift-monitor, traffic-gen, redis, toxiproxy]
+  kubernetes: [model-server, feature-worker, retrain-job, drift-monitor, traffic-gen, redis, toxiproxy]
+
+# the global action allowlist; a runbook's allowed_actions is intersected with it
+actions: [restart_service, scale_service, rollback_model, pause_retraining, resume_retraining, escalate]
+
+# parameter domains, re-validated at execution time regardless of what the LLM produced
+action_params:
+  restart_service:
+    service: [model-server, feature-worker, redis]
+  scale_service:
+    service: [model-server]
+    replicas: {min: 1, max: 3}
+  rollback_model: {}
+  pause_retraining: {}
+  resume_retraining: {}
+  escalate: {}
+
+# metric names a PromQL expression may reference when it is not a rendered template
+promql_metric_patterns:
+  - "^sandbox_[a-z0-9_]+$"
+  - "^up$"
+  - "^ALERTS$"
+  - "^redis_[a-z0-9_]+$"
+  - "^process_[a-z0-9_]+$"
+  - "^kube_[a-z0-9_]+$"
+  - "^container_[a-z0-9_]+$"
+  - "^model_[a-z0-9_]+$"
+  - "^ml_[a-z0-9_]+$"

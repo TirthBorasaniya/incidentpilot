@@ -3,18 +3,19 @@ are produced by the LLM and are therefore untrusted."""
 
 import os
 
+from incidentpilot.common.config import load_config
+
 # ============= Constants =============
+
+ALLOWLISTS_DICT = load_config("allowlists.yaml")
 
 # services the agent is allowed to read logs for; an allowlist removes the
 # path traversal class of bug rather than patching one instance of it
-KNOWN_SERVICES_SET = frozenset(
-    {
-        "model-server",
-        "drift-monitor",
-        "retraining-pipeline",
-        "feast-server",
-    }
-)
+LOG_SERVICES_PER_PROFILE = {
+    profile: frozenset(service_list)
+    for profile, service_list in ALLOWLISTS_DICT["log_services"].items()
+}
+KNOWN_SERVICES_SET = frozenset().union(*LOG_SERVICES_PER_PROFILE.values())
 
 MAX_PROMQL_CHARS = 1000
 MAX_PATTERN_CHARS = 200
@@ -32,7 +33,7 @@ class ToolInputError(ValueError):
 # ============= Validators =============
 
 
-def validate_service(service: str) -> str:
+def validate_service(service: str, allowed_set: frozenset[str] = KNOWN_SERVICES_SET) -> str:
     """
     Check a service name against the allowlist of known services.
 
@@ -40,6 +41,8 @@ def validate_service(service: str) -> str:
     ----------
     service : str
         Service name supplied by the model.
+    allowed_set : frozenset[str]
+        Allowlist to check against; defaults to the union over all profiles.
 
     Returns
     -------
@@ -54,8 +57,8 @@ def validate_service(service: str) -> str:
     if not isinstance(service, str):
         raise ToolInputError("service must be a string")
 
-    if service not in KNOWN_SERVICES_SET:
-        allowed = ", ".join(sorted(KNOWN_SERVICES_SET))
+    if service not in allowed_set:
+        allowed = ", ".join(sorted(allowed_set))
         raise ToolInputError(f"unknown service {service!r}, allowed services are: {allowed}")
 
     return service
