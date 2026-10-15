@@ -11,9 +11,6 @@ data/
 *.log
 
 # agent and editor scaffolding
-CLAUDE.md
-CLAUDE.local.md
-.claude/
 .cursorrules
 .cursor/
 .aider*
@@ -61,3 +58,15 @@ Thumbs.db
 .idea/
 .vscode/
 *.code-workspace
+*.py[cod]
+.ruff_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+.cache/
+.kube/
+.tmp/
+/data/
+/models/
+/logs/
+/mlruns/
+/recordings/
