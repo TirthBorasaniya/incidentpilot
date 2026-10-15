@@ -1,0 +1,9 @@
+version: 1
+
+# must match the live Prometheus image so recorded blocks are read identically
+prometheus_image: prom/prometheus:v2.54.1
+prometheus_container: prometheus
+recordings_dir: recordings
+# log lines before the first alert that are kept, matching the agent's longest log window
+log_lookback_minutes: 30
+replay_startup_timeout_seconds: 60

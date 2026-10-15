@@ -27,6 +27,20 @@ dependencies = [
 ]
 
 [dependency-groups]
+sandbox = [
+    "fastapi==0.124.4",
+    "uvicorn[standard]==0.38.0",
+    "pydantic==2.12.4",
+    "pydantic-settings==2.11.0",
+    "pyyaml==6.0.3",
+    "httpx==0.28.1",
+    "prometheus-client==0.23.1",
+    "numpy==1.26.4",
+    "onnx==1.23.2",
+    "onnxruntime==1.31.0",
+    "redis==6.4.0",
+    "docker==7.1.0",
+]
 dev = [
     "pytest==8.4.2",
     "ruff==0.12.0",
@@ -35,6 +49,9 @@ dev = [
     "detect-secrets==1.5.0",
     "types-PyYAML==6.0.12.20250915",
 ]
+
+[tool.uv]
+default-groups = ["dev", "sandbox"]
 
 [build-system]
 requires = ["hatchling==1.27.0"]

@@ -41,6 +41,7 @@ class ToolContext:
     defenses: DefenseConfig = field(default_factory=DefenseConfig)
     o_dry_run: bool = False
     slack_sink: Any = None
+    sent_messages_list: list[dict] = field(default_factory=list)
     events_list: list[dict] = field(default_factory=list)
 
     def now(self) -> datetime:

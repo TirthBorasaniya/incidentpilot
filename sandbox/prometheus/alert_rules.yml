@@ -1,0 +1,92 @@
+# sandbox alert rules: the five original names and semantics rebound to sandbox metrics,
+# plus ServiceDown and MemoryPressure, with `for` shortened to 15 to 30 s (SPEC 2.2)
+groups:
+  - name: sandbox_alerts
+    interval: 5s
+    rules:
+      - alert: ServingLatencyHigh
+        expr: >
+          histogram_quantile(0.99,
+            sum by (service, le) (rate(sandbox_request_latency_seconds_bucket[1m]))) > 2.0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Model serving p99 latency is above 2.0s"
+          description: "Service {{ $labels.service }} p99 latency is {{ $value }}s, threshold is 2.0s."
+
+      - alert: ModelDriftDetected
+        expr: max by (service) (sandbox_input_psi) > 0.2
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "PSI score exceeds drift threshold"
+          description: "Input PSI on {{ $labels.service }} is {{ $value }}, threshold is 0.2."
+
+      # a paused job is an acknowledged failure, so pausing clears the alert
+      - alert: RetrainingJobFailed
+        expr: >
+          (sandbox_retrain_last_run_success == 0)
+          unless on (service) (sandbox_retrain_paused == 1)
+        for: 15s
+        labels:
+          severity: critical
+        annotations:
+          summary: "ML retraining job failed"
+          description: "Retraining on service {{ $labels.service }} reported failure."
+
+      # the sandbox refreshes every 30 s, so staleness is scaled to 4 missed refreshes
+      - alert: FeatureStalenessHigh
+        expr: time() - max by (service) (sandbox_feature_store_last_update_timestamp_seconds) > 120
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Feature store freshness exceeds 120s"
+          description: "Features read by {{ $labels.service }} were last refreshed {{ $value }}s ago."
+
+      - alert: ServingErrorRateHigh
+        expr: >
+          sum by (service) (rate(sandbox_requests_total{status="error"}[1m]))
+            / sum by (service) (rate(sandbox_requests_total[1m])) > 0.05
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Model serving error rate above 5 percent"
+          description: "Service {{ $labels.service }} error rate is {{ $value }}, threshold is 0.05."
+
+      # serving-path services only; batch workers are covered by their freshness and
+      # success rules, which alert on the symptom instead of the process
+      - alert: ServiceDown
+        expr: >
+          (up{job="model-server-probe"} == 0)
+          or (redis_up{service="redis"} == 0)
+        for: 15s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Serving-path service is down"
+          description: "Service {{ $labels.service }} is not reachable."
+
+      - alert: MemoryPressure
+        expr: >
+          max by (service) (sandbox_container_memory_usage_bytes
+            / sandbox_container_memory_limit_bytes) > 0.9
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Container memory above 90 percent of its limit"
+          description: "Service {{ $labels.service }} uses {{ $value | humanizePercentage }} of its memory limit."
+
+      # low-severity rule used as an unrelated distractor
+      - alert: DriftMonitorStale
+        expr: time() - max by (service) (sandbox_drift_last_run_timestamp_seconds) > 60
+        for: 15s
+        labels:
+          severity: info
+        annotations:
+          summary: "Drift monitor has not computed PSI recently"
+          description: "Drift monitor last ran {{ $value }}s ago."

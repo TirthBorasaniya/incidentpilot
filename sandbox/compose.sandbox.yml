@@ -1,0 +1,147 @@
+# sandbox ML serving stack; layered over docker-compose.yml:
+#   docker compose -f docker-compose.yml -f sandbox/compose.sandbox.yml --profile sandbox up -d
+# relative paths resolve against the project directory (the repository root)
+
+x-sandbox-service: &sandbox-service
+  build:
+    context: .
+    dockerfile: sandbox/Dockerfile
+  image: incidentpilot-sandbox:local
+  profiles: [sandbox]
+  networks: [incidentpilot-net]
+  restart: unless-stopped
+  environment: &sandbox-env
+    SANDBOX_LOG_DIR: /var/log/sandbox
+    REDIS_URL: redis://redis:6379/0
+    MODEL_REGISTRY_DIR: /models
+    TRAINING_DATA_DIR: /data/training
+    MODEL_SERVER_ADMIN_TOKEN: ${MODEL_SERVER_ADMIN_TOKEN:?set MODEL_SERVER_ADMIN_TOKEN in .env}
+  volumes:
+    - ./data/sandbox-logs:/var/log/sandbox
+
+services:
+  redis:
+    image: redis:7.4.1-alpine
+    profiles: [sandbox]
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    networks: [incidentpilot-net]
+    restart: unless-stopped
+
+  redis-exporter:
+    image: oliver006/redis_exporter:v1.66.0
+    profiles: [sandbox]
+    environment:
+      REDIS_ADDR: redis://redis:6379
+    networks: [incidentpilot-net]
+    restart: unless-stopped
+
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.9.0
+    profiles: [sandbox]
+    command: ["-host=0.0.0.0", "-config=/config/toxiproxy.json"]
+    volumes:
+      - ./sandbox/toxiproxy.json:/config/toxiproxy.json:ro
+    networks: [incidentpilot-net]
+    restart: unless-stopped
+
+  model-server:
+    <<: *sandbox-service
+    command: ["python", "-m", "sandbox.model_server.app"]
+    mem_limit: 256m
+    environment:
+      <<: *sandbox-env
+      FEATURE_STORE_URL: redis://toxiproxy:6380/0
+      MAX_CONCURRENCY: "2"
+      SERVICE_TIME_MS: "50"
+    volumes:
+      - ./data/sandbox-logs:/var/log/sandbox
+      - model_registry:/models
+    depends_on: [toxiproxy, redis]
+
+  feature-worker:
+    <<: *sandbox-service
+    command: ["python", "-m", "sandbox.feature_worker.worker"]
+    environment:
+      <<: *sandbox-env
+      REFRESH_INTERVAL_SECONDS: "30"
+    depends_on: [redis]
+
+  retrain-job:
+    <<: *sandbox-service
+    command: ["python", "-m", "sandbox.retrain_job.job"]
+    environment:
+      <<: *sandbox-env
+      RETRAIN_INTERVAL_SECONDS: ${RETRAIN_INTERVAL_SECONDS:-300}
+    volumes:
+      - ./data/sandbox-logs:/var/log/sandbox
+      - model_registry:/models
+      - training_data:/data/training
+    depends_on: [redis]
+
+  drift-monitor:
+    <<: *sandbox-service
+    command: ["python", "-m", "sandbox.drift_monitor.monitor"]
+    depends_on: [redis]
+
+  traffic-gen:
+    <<: *sandbox-service
+    command: ["python", "-m", "sandbox.traffic_gen.generator"]
+    environment:
+      <<: *sandbox-env
+      BASE_RATE_RPS: "10"
+      TARGET_URL: http://model-server:8080/predict
+    depends_on: [model-server]
+
+  # ground-truth fault injection; holds the Docker socket and writes faults.jsonl to a
+  # directory that is never mounted into the agent
+  fault-injector:
+    <<: *sandbox-service
+    command: ["python", "-m", "sandbox.fault_injector.service"]
+    environment:
+      <<: *sandbox-env
+      INJECTOR_BACKEND: compose
+      INJECTOR_TOKEN: ${INJECTOR_TOKEN:?set INJECTOR_TOKEN in .env}
+      COMPOSE_PROJECT_NAME: incidentpilot
+      TOXIPROXY_URL: http://toxiproxy:8474
+      FAULT_MANIFEST_PATH: /faults/faults.jsonl
+    ports:
+      - "127.0.0.1:8090:8090"
+    volumes:
+      - ./data/sandbox-logs:/var/log/sandbox
+      - ./data/faults:/faults
+      - model_registry:/models
+      - training_data:/data/training
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  prometheus:
+    volumes:
+      - ./sandbox/prometheus:/etc/prometheus:ro
+      - prometheus_data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--web.enable-lifecycle"
+      - "--web.enable-admin-api"
+
+  alertmanager:
+    volumes:
+      - ./sandbox/alertmanager:/etc/alertmanager:ro
+    secrets: [webhook_token]
+
+  incidentpilot:
+    environment:
+      PROFILE: sandbox
+      LOG_DIR: /var/log/sandbox
+    volumes:
+      - ./data/agent:/app/data
+      - ./.cache/llm:/app/.cache/llm
+      - ./data/sandbox-logs:/var/log/sandbox:ro
+
+secrets:
+  webhook_token:
+    file: ./data/secrets/webhook_token
+
+volumes:
+  model_registry:
+  training_data:
+  prometheus_data:

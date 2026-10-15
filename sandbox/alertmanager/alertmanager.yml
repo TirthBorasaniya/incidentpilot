@@ -1,0 +1,22 @@
+global:
+  resolve_timeout: 5m
+
+route:
+  group_by: [alertname, service]
+  group_wait: 5s
+  group_interval: 10s
+  repeat_interval: 1h
+  receiver: incidentpilot-webhook
+
+receivers:
+  - name: incidentpilot-webhook
+    webhook_configs:
+      - url: http://incidentpilot:8000/webhook/alert
+        send_resolved: false
+        max_alerts: 20
+        http_config:
+          # Alertmanager v0.27 cannot set custom headers, so the shared secret travels as a
+          # bearer token; the API accepts it in this form or as X-IncidentPilot-Token
+          authorization:
+            type: Bearer
+            credentials_file: /run/secrets/webhook_token

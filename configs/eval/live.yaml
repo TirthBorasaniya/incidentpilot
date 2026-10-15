@@ -1,0 +1,29 @@
+version: 1
+
+# endpoints of the live stack as seen from the host
+api_url: http://localhost:8000
+injector_url: http://localhost:8090
+prometheus_url: http://localhost:9090
+prometheus_container: prometheus
+agent_db_path: data/agent/incidents.db
+sandbox_log_dir: data/sandbox-logs
+manifest_path: data/faults/faults.jsonl
+
+quiet_timeout_seconds: 600
+# wait this long after the last new incident before deciding, so grouped alerts arrive
+observation_seconds: 150
+diagnosis_timeout_seconds: 720
+close_timeout_seconds: 900
+
+# fault-alert acceptance check: seconds allowed for each fault's alerts to fire
+fault_alert_timeouts:
+  F1: 300
+  F2: 240
+  F3: 360
+  F4: 480
+  F5: 300
+  F6: 300
+  F7: 240
+  F8: 300
+  F9: 600
+  F10: 600
