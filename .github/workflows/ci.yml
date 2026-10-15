@@ -25,8 +25,8 @@ jobs:
 
       - name: Ruff
         run: |
-          uv run --frozen ruff check src scripts tests conftest.py
-          uv run --frozen ruff format --check src scripts tests conftest.py
+          uv run --frozen ruff check src scripts tests sandbox conftest.py
+          uv run --frozen ruff format --check src scripts tests sandbox conftest.py
 
       - name: Mypy
         run: uv run --frozen mypy src scripts --ignore-missing-imports

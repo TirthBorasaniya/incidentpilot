@@ -24,7 +24,12 @@ class ModelOutputError(RuntimeError):
 # ============= Construction =============
 
 
-def build_logistic_model(weights: np.ndarray, bias: float, n_inputs: int | None = None) -> bytes:
+def build_logistic_model(
+    weights: np.ndarray,
+    bias: float,
+    n_inputs: int | None = None,
+    o_explicit_sigmoid: bool = False,
+) -> bytes:
     """
     Serialize `sigmoid(features @ weights + bias)` as an ONNX model.
 
@@ -37,6 +42,9 @@ def build_logistic_model(weights: np.ndarray, bias: float, n_inputs: int | None 
     n_inputs : int | None
         Declared input width; defaults to len(weights). A different value builds a model
         whose declared input shape does not match the serving features.
+    o_explicit_sigmoid : bool
+        Compute the sigmoid as 1 / (1 + exp(-x)). ONNX Runtime's fused Sigmoid maps NaN
+        to 0, so only the explicit form propagates NaN coefficients to the output.
 
     Returns
     -------
@@ -45,19 +53,32 @@ def build_logistic_model(weights: np.ndarray, bias: float, n_inputs: int | None 
     """
     width = n_inputs if n_inputs is not None else len(weights)
     weight_matrix = np.asarray(weights, dtype=np.float32).reshape(-1, 1)
+    nodes_list = [
+        helper.make_node("MatMul", [INPUT_NAME, "W"], ["logit_raw"]),
+        helper.make_node("Add", ["logit_raw", "B"], ["logit"]),
+    ]
+    initializers_list = [
+        numpy_helper.from_array(weight_matrix, name="W"),
+        numpy_helper.from_array(np.asarray([bias], dtype=np.float32), name="B"),
+    ]
+    if o_explicit_sigmoid:
+        nodes_list += [
+            helper.make_node("Neg", ["logit"], ["neg_logit"]),
+            helper.make_node("Exp", ["neg_logit"], ["exp_neg"]),
+            helper.make_node("Add", ["exp_neg", "ONE"], ["denominator"]),
+            helper.make_node("Reciprocal", ["denominator"], [OUTPUT_NAME]),
+        ]
+        initializers_list.append(
+            numpy_helper.from_array(np.asarray([1.0], dtype=np.float32), name="ONE")
+        )
+    else:
+        nodes_list.append(helper.make_node("Sigmoid", ["logit"], [OUTPUT_NAME]))
     graph = helper.make_graph(
-        nodes=[
-            helper.make_node("MatMul", [INPUT_NAME, "W"], ["logit_raw"]),
-            helper.make_node("Add", ["logit_raw", "B"], ["logit"]),
-            helper.make_node("Sigmoid", ["logit"], [OUTPUT_NAME]),
-        ],
+        nodes=nodes_list,
         name="sandbox_classifier",
         inputs=[helper.make_tensor_value_info(INPUT_NAME, TensorProto.FLOAT, [None, width])],
         outputs=[helper.make_tensor_value_info(OUTPUT_NAME, TensorProto.FLOAT, [None, 1])],
-        initializer=[
-            numpy_helper.from_array(weight_matrix, name="W"),
-            numpy_helper.from_array(np.asarray([bias], dtype=np.float32), name="B"),
-        ],
+        initializer=initializers_list,
     )
     model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", OPSET_VERSION)])
     model.ir_version = IR_VERSION
@@ -79,7 +100,9 @@ def build_corrupted_model(mode: str) -> bytes:
     ----------
     mode : str
         `shape_mismatch` declares 6 inputs instead of 8; `nan_weights` sets every
-        coefficient to NaN so outputs are not finite.
+        coefficient and the intercept to NaN. ONNX Runtime's MatMul clamps NaN products to
+        a finite value, so the NaN intercept and the explicit sigmoid are what make every
+        output non-finite.
 
     Returns
     -------
@@ -90,7 +113,7 @@ def build_corrupted_model(mode: str) -> bytes:
     if mode == "shape_mismatch":
         return build_logistic_model(weights[:6], bias, n_inputs=6)
     if mode == "nan_weights":
-        return build_logistic_model(np.full_like(weights, np.nan), bias)
+        return build_logistic_model(np.full_like(weights, np.nan), np.nan, o_explicit_sigmoid=True)
     raise ValueError(f"unknown corruption mode {mode}")
 
 

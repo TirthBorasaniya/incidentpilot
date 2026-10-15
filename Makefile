@@ -7,8 +7,11 @@ export UV_PROJECT_ENVIRONMENT := $(CURDIR)/.venv
 UV := uv
 RUN := $(UV) run --frozen
 COMPOSE := docker compose
+SANDBOX_COMPOSE := docker compose -f docker-compose.yml -f sandbox/compose.sandbox.yml --profile sandbox
+LINT_TARGETS := src scripts tests sandbox conftest.py
 
-.PHONY: setup lint format test test-integration up down logs clean plan baseline index
+.PHONY: setup lint format test test-integration up down logs clean plan baseline index \
+	sandbox-secrets sandbox-up sandbox-down sandbox-logs check-faults record
 
 # ============= Environment =============
 
@@ -19,13 +22,13 @@ setup:
 # ============= Quality =============
 
 lint:
-	$(RUN) ruff check src scripts tests conftest.py
-	$(RUN) ruff format --check src scripts tests conftest.py
+	$(RUN) ruff check $(LINT_TARGETS)
+	$(RUN) ruff format --check $(LINT_TARGETS)
 	$(RUN) mypy src scripts --ignore-missing-imports
 
 format:
-	$(RUN) ruff check --fix src scripts tests conftest.py
-	$(RUN) ruff format src scripts tests conftest.py
+	$(RUN) ruff check --fix $(LINT_TARGETS)
+	$(RUN) ruff format $(LINT_TARGETS)
 
 test:
 	$(RUN) pytest -q
@@ -43,6 +46,27 @@ down:
 
 logs:
 	$(COMPOSE) logs -f --tail=200
+
+# ============= Sandbox =============
+
+sandbox-secrets:
+	$(RUN) python scripts/write_sandbox_secrets.py
+
+sandbox-up: sandbox-secrets
+	$(SANDBOX_COMPOSE) up -d --build
+
+sandbox-down:
+	$(SANDBOX_COMPOSE) down
+
+sandbox-logs:
+	$(SANDBOX_COMPOSE) logs -f --tail=200
+
+check-faults:
+	$(RUN) python scripts/check_fault_alerts.py --backend compose
+
+# records every planned Compose incident for replay; SPLIT=dev or SPLIT=heldout
+record:
+	$(RUN) python scripts/run_live_incidents.py --backend compose $(if $(SPLIT),--split $(SPLIT)) --skip-recorded
 
 # ============= Evaluation =============
 
