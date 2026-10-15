@@ -70,11 +70,11 @@ def search_runbooks(query: str) -> str:
 
     try:
         client = QdrantClient(url=settings.qdrant_url)
-        search_results = client.search(
+        search_results = client.query_points(
             collection_name=settings.qdrant_collection,
-            query_vector=embed_query(query),
+            query=embed_query(query),
             limit=LEGACY_TOP_K,
-        )
+        ).points
     # the broad catch is deliberate: the Qdrant client and fastembed raise a
     # wide range of unrelated error types, and a tool that raises would break
     # the agent loop instead of letting it degrade and report the failure
