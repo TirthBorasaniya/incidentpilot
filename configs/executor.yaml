@@ -1,0 +1,22 @@
+version: 1
+
+# compose or kubernetes
+backend: compose
+
+compose:
+  project: incidentpilot
+  files: [docker-compose.yml, sandbox/compose.sandbox.yml]
+  profile: sandbox
+  # explicit container-name allowlist, enforced in addition to the service allowlist
+  container_name_pattern: '^incidentpilot-(model-server|feature-worker|redis)-[0-9]+$'
+  restart_timeout_seconds: 10
+  scale_timeout_seconds: 180
+
+kubernetes:
+  namespace: sandbox
+  deployments: {model-server: model-server, feature-worker: feature-worker, redis: redis}
+  retrain_cronjob: retrain-job
+  model_server_service_url: http://model-server.sandbox.svc.cluster.local:8080
+
+retrain_paused_key: sandbox:retrain:paused
+http_timeout_seconds: 15

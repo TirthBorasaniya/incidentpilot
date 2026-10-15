@@ -6,6 +6,15 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
 
 from incidentpilot.graph.budget import is_exhausted
+from incidentpilot.graph.nodes.approval import (
+    execute,
+    post_approval_card,
+    record_approval,
+    request_approval,
+    route_after_approval,
+    route_after_propose,
+    verify,
+)
 from incidentpilot.graph.nodes.decide import diagnose, propose
 from incidentpilot.graph.nodes.evidence import gather_evidence, summarize_evidence
 from incidentpilot.graph.nodes.ingest import ingest
@@ -95,13 +104,13 @@ def add_investigation(builder: Any) -> None:
 
 def build_graph(checkpointer=None):
     """
-    Compile the graph. Approval, execution and verification nodes are added in
-    `incidentpilot.graph.approvals`.
+    Compile the full graph: investigation, proposal, approval with `interrupt()`,
+    execution, verification and report.
 
     Parameters
     ----------
     checkpointer : BaseCheckpointSaver | None
-        Checkpointer; required for interrupt and resume.
+        Checkpointer; required for runs that reach the approval interrupt.
 
     Returns
     -------
@@ -110,7 +119,18 @@ def build_graph(checkpointer=None):
     """
     builder: Any = StateGraph(IncidentState)
     add_investigation(builder)
+    builder.add_node("post_approval_card", post_approval_card)
+    builder.add_node("request_approval", request_approval)
+    builder.add_node("record_approval", record_approval)
+    builder.add_node("execute", execute)
+    builder.add_node("verify", verify)
     builder.add_node("report", report)
-    builder.add_edge("propose", "report")
+
+    builder.add_conditional_edges("propose", route_after_propose, ["post_approval_card", "report"])
+    builder.add_edge("post_approval_card", "request_approval")
+    builder.add_edge("request_approval", "record_approval")
+    builder.add_conditional_edges("record_approval", route_after_approval, ["execute", "report"])
+    builder.add_edge("execute", "verify")
+    builder.add_edge("verify", "report")
     builder.add_edge("report", END)
     return builder.compile(checkpointer=checkpointer)

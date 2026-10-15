@@ -102,11 +102,10 @@ def test_state_is_persisted_for_replay(tmp_path):
     assert first["query"]["type"] in ("instant", "range") and first["query"]["expr"]
     assert stored["evidence_raw_dict"][first["evidence_id"]]
     events_list = [row["event"] for row in read_audit("inc-1", db_path=deps.db_path)]
-    assert (
-        events_list[0] == "alert_received"
-        and "diagnosis" in events_list
-        and events_list[-1] == "closed"
-    )
+    assert events_list[0] == "alert_received" and "diagnosis" in events_list
+    # a state-changing proposal pauses for approval instead of closing
+    assert events_list[-1] == "approval_requested"
+    assert state["status"] == status.AWAITING_APPROVAL
 
 
 def test_invalid_citations_after_repair_give_low_confidence_with_supported_claims(tmp_path):

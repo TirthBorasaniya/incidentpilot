@@ -113,6 +113,28 @@ services:
       - training_data:/data/training
       - /var/run/docker.sock:/var/run/docker.sock
 
+  # the only container holding the Docker socket used for remediation; the repository is
+  # mounted at its host path so `docker compose --scale` resolves bind mounts correctly
+  executor:
+    build:
+      context: .
+      dockerfile: Dockerfile.executor
+    image: incidentpilot-executor:local
+    profiles: [sandbox]
+    env_file: [.env]
+    environment:
+      EXECUTOR_BACKEND: compose
+      EXECUTOR_COMPOSE_DIR: ${PWD}
+      DB_PATH: /app/data/incidents.db
+      MODEL_SERVER_ADMIN_URL: http://model-server:8080
+      REDIS_URL: redis://redis:6379/0
+    volumes:
+      - ./data/agent:/app/data
+      - ${PWD}:${PWD}:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks: [incidentpilot-net]
+    restart: unless-stopped
+
   prometheus:
     volumes:
       - ./sandbox/prometheus:/etc/prometheus:ro
@@ -132,6 +154,7 @@ services:
     environment:
       PROFILE: sandbox
       LOG_DIR: /var/log/sandbox
+      EXECUTOR_URL: http://executor:8100
     volumes:
       - ./data/agent:/app/data
       - ./.cache/llm:/app/.cache/llm

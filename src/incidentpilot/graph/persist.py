@@ -26,6 +26,10 @@ STATE_JSON_KEYS_LIST = [
     "budget",
     "escalation_reason",
     "llm_calls",
+    "slack_thread_ts",
+    "approval_requested_at",
+    "postmortem_path",
+    "status",
 ]
 
 

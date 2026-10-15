@@ -30,7 +30,9 @@ SCHEMA_SQL_LIST = [
         services            TEXT DEFAULT '[]',
         alerts              TEXT DEFAULT '[]',
         state_json          TEXT,
-        metrics_json        TEXT
+        metrics_json        TEXT,
+        approval_requested_at TEXT,
+        group_key           TEXT
     )
     """,
     """
@@ -58,6 +60,18 @@ SCHEMA_SQL_LIST = [
     """,
     "CREATE INDEX IF NOT EXISTS audit_incident ON audit_log (incident_id, id)",
     "CREATE INDEX IF NOT EXISTS webhook_received ON webhook_log (received_at)",
+]
+# columns added after the first schema; existing databases gain them on startup
+ADDED_INCIDENT_COLUMNS_LIST = [
+    "first_alert_at",
+    "diagnosed_at",
+    "closed_at",
+    "services",
+    "alerts",
+    "state_json",
+    "metrics_json",
+    "approval_requested_at",
+    "group_key",
 ]
 JSON_COLUMNS = frozenset(
     {
@@ -123,6 +137,10 @@ def init_db(db_path: str | Path | None = None) -> None:
     with closing(sqlite3.connect(path)) as connection:
         for statement in SCHEMA_SQL_LIST:
             connection.execute(statement)
+        existing_set = {row[1] for row in connection.execute("PRAGMA table_info(incidents)")}
+        for column in ADDED_INCIDENT_COLUMNS_LIST:
+            if column not in existing_set:
+                connection.execute(f"ALTER TABLE incidents ADD COLUMN {column} TEXT")
         connection.commit()
 
 

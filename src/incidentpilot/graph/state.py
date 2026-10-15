@@ -36,3 +36,6 @@ class IncidentState(TypedDict, total=False):
     rejected_alerts: list[dict]
     llm_calls: list[dict]
     timeline: list[dict]
+    slack_thread_ts: str | None
+    approval_requested_at: str | None
+    postmortem_path: str | None

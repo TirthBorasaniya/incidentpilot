@@ -1,0 +1,9 @@
+version: 1
+
+# remediation and recovery (SPEC 8, E2), measured live: approval is simulated through the
+# admin endpoint, which calls the same resume function as the Slack handler
+backend: compose
+split: heldout
+recovery_window_seconds: 600
+# faults whose expected action is not escalate; escalations have nothing to recover
+executable_only: true
