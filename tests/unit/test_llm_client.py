@@ -1,9 +1,12 @@
 """Tests for the caching LLM client and its structured-output repair loop."""
 
+import time
+
 import pytest
 from pydantic import BaseModel
 
-from incidentpilot.common.llm_client import LLMBadRequestError, LLMCacheMissError
+from incidentpilot.common.cache import DiskCache
+from incidentpilot.common.llm_client import LLMBadRequestError, LLMCacheMissError, LLMClient
 
 pytestmark = pytest.mark.unit
 
@@ -116,3 +119,24 @@ def test_bad_request_is_cached_and_reraised(make_llm):
     with pytest.raises(LLMBadRequestError):
         client.chat("m", messages)
     assert len(scripted.requests_list) == 1
+
+
+def test_provider_time_is_stored_and_replayed_from_the_cache(tmp_path):
+    """A cache hit reports the response time measured when the provider first answered."""
+
+    def slow_completion(**request_kwargs):
+        time.sleep(0.05)
+        return {
+            "choices": [{"message": {"content": "ok"}, "finish_reason": "stop"}],
+            "usage": {"prompt_tokens": 1, "completion_tokens": 1},
+        }
+
+    messages = [{"role": "user", "content": "ping"}]
+    first = LLMClient(None, DiskCache(tmp_path), completion_fn=slow_completion)
+    first.chat("m", messages)
+    second = LLMClient(None, DiskCache(tmp_path), completion_fn=slow_completion)
+    second.chat("m", messages)
+
+    assert first.stats.provider_seconds >= 0.05
+    assert second.stats.cache_hits == 1
+    assert second.stats.provider_seconds == first.stats.provider_seconds

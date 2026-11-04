@@ -21,6 +21,7 @@ DEFAULT_TEMPERATURE = 0.0
 DEFAULT_MAX_TOKENS = 1024
 MAX_TRANSIENT_RETRIES = 5
 RETRY_BACKOFF_SECONDS = 2.0
+PROVIDER_SECONDS_KEY = "_provider_seconds"
 REPAIR_INSTRUCTION = (
     "Your previous reply did not validate against the required JSON schema. "
     "Validation error: {error}\nReply again with only a JSON object that satisfies the schema."
@@ -43,7 +44,12 @@ class LLMCacheMissError(RuntimeError):
 
 @dataclass
 class UsageStats:
-    """Per-client counters. `malformed_outputs` counts first attempts that failed validation."""
+    """
+    Per-client counters. `malformed_outputs` counts first attempts that failed validation.
+
+    `provider_seconds` sums the response time of each call as measured when the provider
+    answered it; a cache hit adds the stored time, so replays report the original latency.
+    """
 
     calls: int = 0
     cache_hits: int = 0
@@ -54,6 +60,7 @@ class UsageStats:
     fallbacks: int = 0
     bad_requests: int = 0
     per_model_tokens: dict[str, dict[str, int]] = field(default_factory=dict)
+    provider_seconds: float = 0.0
 
     def add_usage(self, model: str, usage: dict) -> None:
         """Accumulate token usage for one response."""
@@ -207,16 +214,19 @@ class LLMClient:
         if self.o_offline:
             raise LLMCacheMissError(f"offline mode and no cached response for key {key}")
 
+        started = time.monotonic()
         try:
             raw_dict = self._provider_completion(model=model, messages=messages, **params)
         except groq.BadRequestError as error:
             raw_dict = {"error": {"type": "bad_request", "message": str(error)}}
+        raw_dict[PROVIDER_SECONDS_KEY] = round(time.monotonic() - started, 3)
 
         self.cache.put(key, raw_dict)
         return self._to_response(model, raw_dict, o_cached=False)
 
     def _to_response(self, model: str, raw_dict: dict, o_cached: bool) -> LLMResponse:
         """Convert a stored provider response into an `LLMResponse`, raising cached errors."""
+        self.stats.provider_seconds += float(raw_dict.get(PROVIDER_SECONDS_KEY) or 0.0)
         if "error" in raw_dict:
             self.stats.bad_requests += 1
             raise LLMBadRequestError(raw_dict["error"].get("message", "bad request"))
