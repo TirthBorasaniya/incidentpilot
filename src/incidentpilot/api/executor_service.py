@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from incidentpilot.common.audit import init_db
 from incidentpilot.common.jsonlog import configure_logging
 from incidentpilot.common.settings import REPO_ROOT, get_settings, secret_value
-from incidentpilot.tools.executor import ActionExecutor, ComposeBackend
+from incidentpilot.tools.executor import ActionBackend, ActionExecutor, ComposeBackend
 
 # ============= Application =============
 
@@ -31,6 +31,7 @@ class ExecuteRequest(BaseModel):
 def build_executor() -> ActionExecutor:
     """Construct the executor from settings for the configured backend."""
     settings = get_settings()
+    backend: ActionBackend
     if os.environ.get("EXECUTOR_BACKEND", "compose") == "kubernetes":
         from incidentpilot.tools.k8s_executor import KubernetesBackend
 
