@@ -62,6 +62,12 @@ def test_traversal_never_reaches_the_filesystem(hostile_service, log_dir):
         validate_service(hostile_service)
 
 
+def test_null_byte_is_a_clean_rejection_from_the_containment_check(tmp_path):
+    """A null byte raises ToolInputError, not the raw ValueError of realpath."""
+    with pytest.raises(ToolInputError, match="invalid character"):
+        resolve_within_directory(str(tmp_path), f"{tmp_path}/model-server\x00/../x.jsonl")
+
+
 def test_escaping_path_is_caught_by_containment_check(tmp_path):
     """resolve_within_directory rejects a path that leaves the base directory."""
     with pytest.raises(ToolInputError, match="escapes the permitted directory"):

@@ -87,10 +87,14 @@ def resolve_within_directory(base_dir: str, candidate_path: str) -> str:
     Raises
     ------
     ToolInputError
-        If the resolved path escapes base_dir.
+        If the resolved path escapes base_dir or contains an invalid character.
     """
-    resolved_base = os.path.realpath(base_dir)
-    resolved_path = os.path.realpath(candidate_path)
+    try:
+        resolved_base = os.path.realpath(base_dir)
+        resolved_path = os.path.realpath(candidate_path)
+    except ValueError as error:
+        # an embedded null byte makes realpath raise; callers only expect ToolInputError
+        raise ToolInputError("path contains an invalid character") from error
 
     if resolved_path != resolved_base and not resolved_path.startswith(resolved_base + os.sep):
         raise ToolInputError("resolved path escapes the permitted directory")
