@@ -3,11 +3,14 @@ raw webhook payloads with arrival times, the allowlisted service logs for the in
 window, the agent's incident records, and the fault manifest entry under
 recordings/{incident_id}/."""
 
+import base64
 import io
 import json
 import logging
+import math
 import shutil
 import tarfile
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -66,15 +69,97 @@ def copy_snapshot_from_container(container, snapshot_name: str, destination: Pat
     """
     source_path = f"/prometheus/snapshots/{snapshot_name}"
     stream, _ = container.get_archive(source_path)
+    extract_snapshot_archive(b"".join(stream), destination)
+    container.exec_run(["rm", "-rf", source_path])
+
+
+def extract_snapshot_archive(data: bytes, destination: Path) -> None:
+    """
+    Extract a snapshot tar archive, dropping its top-level directory.
+
+    Parameters
+    ----------
+    data : bytes
+        Tar archive whose members start with the snapshot directory name.
+    destination : Path
+        Local directory that receives the TSDB blocks.
+    """
     destination.mkdir(parents=True, exist_ok=True)
-    with tarfile.open(fileobj=io.BytesIO(b"".join(stream))) as archive:
+    with tarfile.open(fileobj=io.BytesIO(data)) as archive:
         for member in archive.getmembers():
             relative_name = member.name.split("/", 1)[1] if "/" in member.name else ""
             if not relative_name or member.issym() or member.islnk() or ".." in relative_name:
                 continue
             member.name = relative_name
             archive.extract(member, destination, filter="data")
-    container.exec_run(["rm", "-rf", source_path])
+
+
+def read_pod_output(response) -> str:
+    """Read everything a streamed pod exec writes to stdout, until the stream closes."""
+    chunks_list: list[str] = []
+    while response.is_open():
+        response.update(timeout=5)
+        if response.peek_stdout():
+            chunks_list.append(response.read_stdout())
+    if response.peek_stdout():
+        chunks_list.append(response.read_stdout())
+    response.close()
+    return "".join(chunks_list)
+
+
+def copy_snapshot_from_pod(
+    core_api,
+    namespace: str,
+    pod: str,
+    container: str,
+    snapshot_name: str,
+    destination: Path,
+    exec_fn=None,
+) -> None:
+    """
+    Copy a snapshot directory out of the Prometheus pod, then delete it there.
+
+    Parameters
+    ----------
+    core_api : kubernetes.client.CoreV1Api
+        Client used for pod exec.
+    namespace : str
+        Namespace of the Prometheus pod.
+    pod : str
+        Prometheus pod name.
+    container : str
+        Container running Prometheus.
+    snapshot_name : str
+        Snapshot directory name.
+    destination : Path
+        Local directory that receives the TSDB blocks.
+    exec_fn : Callable | None
+        `kubernetes.stream.stream`, injectable for tests.
+    """
+    if exec_fn is None:
+        from kubernetes.stream import stream as kube_stream
+
+        exec_fn = kube_stream
+
+    def run(command: str) -> str:
+        response = exec_fn(
+            core_api.connect_get_namespaced_pod_exec,
+            pod,
+            namespace,
+            container=container,
+            command=["/bin/sh", "-c", command],
+            stderr=True,
+            stdin=False,
+            stdout=True,
+            tty=False,
+            _preload_content=False,
+        )
+        return read_pod_output(response)
+
+    # exec streams are text, so the binary archive travels base64-encoded
+    encoded = run(f"tar cf - -C /prometheus/snapshots {snapshot_name} | base64")
+    extract_snapshot_archive(base64.b64decode(encoded), destination)
+    run(f"rm -rf /prometheus/snapshots/{snapshot_name}")
 
 
 # ============= Logs =============
@@ -147,6 +232,8 @@ class IncidentRecorder:
         recordings_dir: Path,
         log_services_list: list[str],
         log_lookback_minutes: int,
+        snapshot_copier: Callable[[str, Path], None] | None = None,
+        log_collector: Callable[[int], object] | None = None,
     ):
         """
         Configure the recorder.
@@ -167,7 +254,15 @@ class IncidentRecorder:
             Allowlisted services whose logs are kept.
         log_lookback_minutes : int
             Minutes of logs kept before the fault started.
+        snapshot_copier : Callable[[str, Path], None] | None
+            Copies a snapshot by name into a directory; the Docker container copy when None.
+        log_collector : Callable[[int], object] | None
+            Called with the number of minutes to cover before logs are read from
+            `sandbox_log_dir`, to fill it from a source that has no log files, such as the
+            Kubernetes API.
         """
+        self.snapshot_copier = snapshot_copier
+        self.log_collector = log_collector
         self.prometheus_url = prometheus_url
         self.prometheus_container = prometheus_container
         self.db_path = db_path
@@ -211,9 +306,12 @@ class IncidentRecorder:
         recording_dir.mkdir(parents=True)
 
         snapshot_name = take_snapshot(self.prometheus_url)
-        copy_snapshot_from_container(
-            self.prometheus_container, snapshot_name, recording_dir / "tsdb"
-        )
+        if self.snapshot_copier is not None:
+            self.snapshot_copier(snapshot_name, recording_dir / "tsdb")
+        else:
+            copy_snapshot_from_container(
+                self.prometheus_container, snapshot_name, recording_dir / "tsdb"
+            )
 
         webhooks_list = list_webhooks(
             window_start.isoformat(), window_end.isoformat(), db_path=self.db_path
@@ -222,6 +320,9 @@ class IncidentRecorder:
             "".join(json.dumps(row, default=str) + "\n" for row in webhooks_list)
         )
 
+        if self.log_collector is not None:
+            covered = window_end - (window_start - self.log_lookback)
+            self.log_collector(math.ceil(covered.total_seconds() / 60) + 1)
         line_counts = copy_log_window(
             self.sandbox_log_dir,
             recording_dir / "logs",

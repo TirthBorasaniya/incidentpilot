@@ -5,6 +5,13 @@ api_url: http://localhost:8000
 injector_url: http://localhost:8090
 prometheus_url: http://localhost:9090
 prometheus_container: prometheus
+# the Kubernetes sandbox: the Prometheus pod snapshots are copied from, and the directory that
+# the recorder fills with the pod logs it reads through the Kubernetes API
+kubernetes:
+  namespace: monitoring
+  prometheus_pod: prometheus-kps-prometheus-0
+  prometheus_container: prometheus
+  sandbox_log_dir: data/sandbox-logs-k8s
 agent_db_path: data/agent/incidents.db
 sandbox_log_dir: data/sandbox-logs
 manifest_path: data/faults/faults.jsonl

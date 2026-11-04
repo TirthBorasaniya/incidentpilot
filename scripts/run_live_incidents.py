@@ -20,7 +20,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     profile = "kubernetes" if args.backend == "kubernetes" else "sandbox"
-    harness = build_harness(o_record=True, profile=profile)
+    harness = build_harness(o_record=True, profile=profile, backend=args.backend)
     recorder = harness.recorder
     if recorder is None:
         raise SystemExit("recording requires a recorder")

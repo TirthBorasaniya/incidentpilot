@@ -11,7 +11,58 @@ from incidentpilot.replay.recorder import IncidentRecorder
 from incidentpilot.tools.validation import LOG_SERVICES_PER_PROFILE
 
 
-def build_harness(o_record: bool = True, profile: str = "sandbox") -> LiveHarness:
+def build_compose_recorder(live_dict: dict, replay_dict: dict, profile: str) -> IncidentRecorder:
+    """Recorder over the Docker Prometheus container and the sandbox log files."""
+    import docker
+
+    return IncidentRecorder(
+        prometheus_url=live_dict["prometheus_url"],
+        prometheus_container=docker.from_env().containers.get(live_dict["prometheus_container"]),
+        db_path=REPO_ROOT / live_dict["agent_db_path"],
+        sandbox_log_dir=REPO_ROOT / live_dict["sandbox_log_dir"],
+        recordings_dir=REPO_ROOT / replay_dict["recordings_dir"],
+        log_services_list=sorted(LOG_SERVICES_PER_PROFILE[profile]),
+        log_lookback_minutes=replay_dict["log_lookback_minutes"],
+    )
+
+
+def build_kubernetes_recorder(live_dict: dict, replay_dict: dict, profile: str) -> IncidentRecorder:
+    """Recorder over the Prometheus pod and the pod logs read through the Kubernetes API."""
+    from functools import partial
+
+    from kubernetes import client, config
+
+    from incidentpilot.replay.recorder import copy_snapshot_from_pod
+    from incidentpilot.tools.logs import KubernetesLogReader
+
+    config.load_kube_config()
+    core_api = client.CoreV1Api()
+    k8s_dict = live_dict["kubernetes"]
+    log_dir = REPO_ROOT / k8s_dict["sandbox_log_dir"]
+    services_list = sorted(LOG_SERVICES_PER_PROFILE[profile])
+    reader = KubernetesLogReader(core_api, load_config("executor.yaml")["kubernetes"]["namespace"])
+    return IncidentRecorder(
+        prometheus_url=live_dict["prometheus_url"],
+        prometheus_container=None,
+        db_path=REPO_ROOT / live_dict["agent_db_path"],
+        sandbox_log_dir=log_dir,
+        recordings_dir=REPO_ROOT / replay_dict["recordings_dir"],
+        log_services_list=services_list,
+        log_lookback_minutes=replay_dict["log_lookback_minutes"],
+        snapshot_copier=partial(
+            copy_snapshot_from_pod,
+            core_api,
+            k8s_dict["namespace"],
+            k8s_dict["prometheus_pod"],
+            k8s_dict["prometheus_container"],
+        ),
+        log_collector=lambda minutes: reader.dump(services_list, log_dir, minutes),
+    )
+
+
+def build_harness(
+    o_record: bool = True, profile: str = "sandbox", backend: str = "compose"
+) -> LiveHarness:
     """
     Build the live harness, reading tokens from the environment.
 
@@ -21,14 +72,16 @@ def build_harness(o_record: bool = True, profile: str = "sandbox") -> LiveHarnes
         Attach a recorder.
     profile : str
         Profile whose log allowlist the recorder copies.
+    backend : str
+        `compose` records from the Docker Prometheus container and the log files; `kubernetes`
+        records from the Prometheus pod and dumps pod logs through the Kubernetes API, using
+        the administrator kubeconfig of the host (not the agent's service account).
 
     Returns
     -------
     harness : LiveHarness
         Ready harness.
     """
-    import docker
-
     live_dict = load_config("eval/live.yaml")
     replay_dict = load_config("replay.yaml")
     settings = get_settings()
@@ -48,16 +101,10 @@ def build_harness(o_record: bool = True, profile: str = "sandbox") -> LiveHarnes
     )
     recorder = None
     if o_record:
-        recorder = IncidentRecorder(
-            prometheus_url=live_dict["prometheus_url"],
-            prometheus_container=docker.from_env().containers.get(
-                live_dict["prometheus_container"]
-            ),
-            db_path=REPO_ROOT / live_dict["agent_db_path"],
-            sandbox_log_dir=REPO_ROOT / live_dict["sandbox_log_dir"],
-            recordings_dir=REPO_ROOT / replay_dict["recordings_dir"],
-            log_services_list=sorted(LOG_SERVICES_PER_PROFILE[profile]),
-            log_lookback_minutes=replay_dict["log_lookback_minutes"],
+        recorder = (
+            build_kubernetes_recorder(live_dict, replay_dict, profile)
+            if backend == "kubernetes"
+            else build_compose_recorder(live_dict, replay_dict, profile)
         )
     return LiveHarness(config, recorder)
 
