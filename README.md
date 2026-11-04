@@ -53,7 +53,7 @@ flowchart LR
 | `src/incidentpilot/eval` | Fault manifest, scoring, and the evaluation harnesses |
 | `src/incidentpilot/mcp_server.py` | MCP server over stdio and streamable HTTP |
 | `sandbox/` | The target system: model server, feature worker, retraining job, drift monitor, traffic generator, fault injector |
-| `runbooks/` | 23 runbooks with front matter (`id`, `alerts`, `root_cause_category`, `allowed_actions`, `verification_query`) |
+| `runbooks/` | 24 runbooks with front matter (`id`, `alerts`, `root_cause_category`, `allowed_actions`, `verification_query`) |
 
 
 ## Quickstart

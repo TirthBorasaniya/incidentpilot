@@ -40,7 +40,7 @@ def indexed_client(monkeypatch):
 def test_index_stats_cover_the_corpus(indexed_client):
     client, stats = indexed_client
 
-    assert stats["runbooks"] == 23
+    assert stats["runbooks"] == 24
     assert (
         stats["chunks"] == sum(stats["chunks_per_runbook"].values()) == stats["collection_points"]
     )
