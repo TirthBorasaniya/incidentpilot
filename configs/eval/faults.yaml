@@ -1,6 +1,6 @@
 version: 1
 
-# ground truth for every fault in SPEC section 3; the injector, the plan generator and the
+# ground truth for every fault in the catalog; the injector, the plan generator and the
 # scorer all read this file, so expected values have exactly one source
 root_cause_categories:
   - dependency_latency

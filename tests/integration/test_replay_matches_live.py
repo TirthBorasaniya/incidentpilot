@@ -1,5 +1,5 @@
 """A replayed incident returns PromQL results identical to the live run's evidence
-(SPEC 8.0). Needs at least one recording under recordings/ and Docker."""
+Needs at least one recording under recordings/ and Docker."""
 
 import pytest
 

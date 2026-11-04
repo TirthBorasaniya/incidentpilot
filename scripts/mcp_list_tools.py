@@ -1,5 +1,5 @@
 """Start the MCP server over stdio, list its tools, and fail unless exactly the expected
-five are exposed. Used as the P5 acceptance check next to the MCP inspector."""
+five are exposed. Used as the acceptance check next to the MCP inspector."""
 
 import asyncio
 import sys

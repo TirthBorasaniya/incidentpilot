@@ -1,4 +1,4 @@
-"""Per-incident budgets: at most 12 tool calls and 20,000 tokens (SPEC 4.2)."""
+"""Per-incident budgets: at most 12 tool calls and 20,000 tokens."""
 
 # ============= Constants =============
 

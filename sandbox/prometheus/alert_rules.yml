@@ -1,5 +1,5 @@
 # sandbox alert rules: the five original names and semantics rebound to sandbox metrics,
-# plus ServiceDown and MemoryPressure, with `for` shortened to 15 to 30 s (SPEC 2.2)
+# plus ServiceDown and MemoryPressure, with `for` shortened to 15 to 30 s so each live incident completes in a few minutes
 groups:
   - name: sandbox_alerts
     interval: 5s

@@ -1,4 +1,4 @@
-"""Structured JSON logging with the fields required by CONVENTIONS section 6."""
+"""Structured JSON logging: one object per line with ts, level, service, event and context ids."""
 
 import json
 import logging

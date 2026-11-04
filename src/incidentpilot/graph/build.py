@@ -1,4 +1,4 @@
-"""Construction of the evidence-first incident graph (SPEC 4.2)."""
+"""Construction of the evidence-first incident graph."""
 
 from typing import Any
 

@@ -1,6 +1,6 @@
 version: 1
 
-# ground truth for the original Pushgateway harness, used only by the P1 baseline.
+# ground truth for the original Pushgateway harness, used only by the baseline run (make baseline).
 # labels map each scenario to the closest category, runbook, and allowlisted action;
 # they are the author's mapping of the scenario logs and should be reviewed
 scenarios:

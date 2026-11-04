@@ -1,4 +1,4 @@
-"""Writer for results/*.json artifacts in the schema defined by CONVENTIONS section 7."""
+"""Writer for results/*.json artifacts: run id, commit, config hash, environment and metrics."""
 
 import json
 import os

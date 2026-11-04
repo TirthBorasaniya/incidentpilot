@@ -1,4 +1,4 @@
-"""Pydantic models validating every LLM output in the graph (SPEC 4.3)."""
+"""Pydantic models validating every LLM output in the graph."""
 
 from typing import Literal
 

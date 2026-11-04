@@ -1,4 +1,4 @@
-"""Each Compose fault fires its expected alerts in the live sandbox (P2 acceptance)."""
+"""Each Compose fault fires its expected alerts in the live sandbox."""
 
 import time
 

@@ -1,4 +1,4 @@
-"""LangGraph state for the evidence-first incident graph (SPEC 4.1)."""
+"""LangGraph state for the evidence-first incident graph."""
 
 from typing import TypedDict
 

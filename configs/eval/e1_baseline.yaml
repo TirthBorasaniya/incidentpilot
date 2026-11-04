@@ -1,6 +1,7 @@
 version: 1
 
-# baseline E1 on the original system and the Pushgateway profile (SPEC P1)
+# baseline run of the original graph on the Pushgateway profile, kept for comparison with
+# the evidence-first graph
 plan: eval/plan.yaml
 splits: [dev, heldout]
 api_url: http://localhost:8000

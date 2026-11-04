@@ -69,7 +69,7 @@ def render_block(results: dict) -> str:
     Parameters
     ----------
     results : dict
-        Parsed results file in the schema of CONVENTIONS section 7.
+        Parsed results file as written by `write_results`.
 
     Returns
     -------

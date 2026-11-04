@@ -1,4 +1,4 @@
-"""SPEC 9 integration test: with the sandbox up, inject F3, assert the alert fires, run the
+"""Integration test: with the sandbox up, inject F3, assert the alert fires, run the
 agent in-process against the live stack, assert a pipeline_stalled diagnosis, an approval
 card posted to a Slack double, and that approving restarts the worker and verification
 passes. Needs the sandbox, Qdrant indexed, GROQ_API_KEY, and the Docker socket."""

@@ -1,4 +1,4 @@
-"""Acceptance check for P2: inject each catalog fault with a mid-range magnitude and
+"""Acceptance check: inject each catalog fault with a mid-range magnitude and
 measure whether, and how fast, its expected alerts fire. Writes
 results/sandbox_fault_alerts.json."""
 
