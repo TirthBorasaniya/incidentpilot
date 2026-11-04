@@ -11,7 +11,7 @@ SANDBOX_COMPOSE := docker compose -f docker-compose.yml -f sandbox/compose.sandb
 LINT_TARGETS := src scripts tests sandbox conftest.py
 
 .PHONY: setup lint format test test-integration up down logs clean plan baseline index \
-	sandbox-secrets sandbox-up sandbox-down sandbox-logs check-faults record eval-anchoring eval-recovery redteam benchmark eval-postmortems mcp mcp-http mcp-list mcp-inspect results results-check
+	sandbox-secrets sandbox-up sandbox-down sandbox-logs check-faults record eval-anchoring eval-recovery redteam benchmark eval-postmortems k8s-sandbox-up k8s-sandbox-down k8s-check-faults k8s-record k8s-eval-recovery mcp mcp-http mcp-list mcp-inspect results results-check
 
 # ============= Environment =============
 
@@ -67,6 +67,24 @@ check-faults:
 # records every planned Compose incident for replay; SPLIT=dev or SPLIT=heldout
 record:
 	$(RUN) python scripts/run_live_incidents.py --backend compose $(if $(SPLIT),--split $(SPLIT)) --skip-recorded
+
+# ============= Kubernetes sandbox =============
+
+k8s-sandbox-up: sandbox-secrets
+	bash scripts/k8s_sandbox_up.sh
+
+k8s-sandbox-down:
+	bash scripts/k8s_sandbox_down.sh
+
+k8s-check-faults:
+	$(RUN) python scripts/check_fault_alerts.py --backend kubernetes
+
+# records every planned Kubernetes incident for replay; SPLIT=dev or SPLIT=heldout
+k8s-record:
+	$(RUN) python scripts/run_live_incidents.py --backend kubernetes $(if $(SPLIT),--split $(SPLIT)) --skip-recorded
+
+k8s-eval-recovery:
+	$(RUN) python scripts/eval_recovery.py --config eval/e2_kubernetes.yaml
 
 # ============= MCP =============
 

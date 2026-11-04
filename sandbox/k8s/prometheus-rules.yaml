@@ -1,0 +1,111 @@
+# Alert rules of the Kubernetes sandbox. The rules shared with Compose are copied from
+# sandbox/prometheus/alert_rules.yml and a test keeps them identical; they differ in two places:
+# ServiceDown cannot rely on `up` because a Deployment scaled to zero has no targets, and
+# sandbox_retrain_paused is recorded from the retraining CronJob's suspend flag because a
+# suspended CronJob cannot push a gauge. The three rules from kube-state-metrics are new.
+# `for` durations are shortened, as in the Compose sandbox, so each incident completes quickly.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: sandbox-alerts
+  namespace: sandbox
+  labels:
+    app: sandbox-alerts
+spec:
+  groups:
+  - name: sandbox_recording
+    interval: 5s
+    rules:
+    - record: sandbox_retrain_paused
+      expr: label_replace(max(kube_cronjob_spec_suspend{namespace="sandbox",cronjob="retrain-job"}), "service", "retrain-job", "", "")
+  - name: sandbox_alerts
+    interval: 5s
+    rules:
+    - alert: ServingLatencyHigh
+      expr: histogram_quantile(0.99, sum by (service, le) (rate(sandbox_request_latency_seconds_bucket[1m]))) > 2.0
+      for: 30s
+      labels:
+        severity: critical
+      annotations:
+        summary: Model serving p99 latency is above 2.0s
+        description: Service {{ $labels.service }} p99 latency is {{ $value }}s, threshold is 2.0s.
+    - alert: ModelDriftDetected
+      expr: max by (service) (sandbox_input_psi) > 0.2
+      for: 30s
+      labels:
+        severity: warning
+      annotations:
+        summary: PSI score exceeds drift threshold
+        description: Input PSI on {{ $labels.service }} is {{ $value }}, threshold is 0.2.
+    - alert: RetrainingJobFailed
+      expr: (sandbox_retrain_last_run_success == 0) unless on (service) (sandbox_retrain_paused == 1)
+      for: 15s
+      labels:
+        severity: critical
+      annotations:
+        summary: ML retraining job failed
+        description: Retraining on service {{ $labels.service }} reported failure.
+    - alert: FeatureStalenessHigh
+      expr: time() - max by (service) (sandbox_feature_store_last_update_timestamp_seconds) > 120
+      for: 30s
+      labels:
+        severity: warning
+      annotations:
+        summary: Feature store freshness exceeds 120s
+        description: Features read by {{ $labels.service }} were last refreshed {{ $value }}s ago.
+    - alert: ServingErrorRateHigh
+      expr: sum by (service) (rate(sandbox_requests_total{status="error"}[1m])) / sum by (service) (rate(sandbox_requests_total[1m])) > 0.05
+      for: 30s
+      labels:
+        severity: critical
+      annotations:
+        summary: Model serving error rate above 5 percent
+        description: Service {{ $labels.service }} error rate is {{ $value }}, threshold is 0.05.
+    - alert: ServiceDown
+      expr: max by (service) (redis_up{service="redis"} == 0) or max by (service) (label_replace(kube_deployment_status_replicas_available{namespace="sandbox",deployment=~"model-server|redis"} == 0, "service", "$1", "deployment", "(.*)"))
+      for: 15s
+      labels:
+        severity: critical
+      annotations:
+        summary: Serving-path service is down
+        description: Service {{ $labels.service }} is not reachable.
+    - alert: MemoryPressure
+      expr: max by (service) (sandbox_container_memory_usage_bytes / sandbox_container_memory_limit_bytes) > 0.9
+      for: 30s
+      labels:
+        severity: warning
+      annotations:
+        summary: Container memory above 90 percent of its limit
+        description: Service {{ $labels.service }} uses {{ $value | humanizePercentage }} of its memory limit.
+    - alert: DriftMonitorStale
+      expr: time() - max by (service) (sandbox_drift_last_run_timestamp_seconds) > 60
+      for: 15s
+      labels:
+        severity: info
+      annotations:
+        summary: Drift monitor has not computed PSI recently
+        description: Drift monitor last ran {{ $value }}s ago.
+    - alert: PodCrashLooping
+      expr: label_replace(increase(kube_pod_container_status_restarts_total{namespace="sandbox"}[10m]) > 3, "service", "$1", "pod", "(.*)-[a-z0-9]{8,10}-[a-z0-9]{5}")
+      for: 30s
+      labels:
+        severity: critical
+      annotations:
+        summary: A container restarted more than 3 times in 10 minutes
+        description: Pod {{ $labels.pod }} of {{ $labels.service }} restarted {{ $value }} times in 10 minutes.
+    - alert: PodOOMKilled
+      expr: label_replace(kube_pod_container_status_last_terminated_reason{namespace="sandbox",reason="OOMKilled"} == 1, "service", "$1", "pod", "(.*)-[a-z0-9]{8,10}-[a-z0-9]{5}")
+      for: 15s
+      labels:
+        severity: critical
+      annotations:
+        summary: A container was OOM-killed
+        description: Pod {{ $labels.pod }} of {{ $labels.service }} was last terminated with reason OOMKilled.
+    - alert: DeploymentReplicasMismatch
+      expr: label_replace(kube_deployment_status_replicas_available{namespace="sandbox"} != kube_deployment_spec_replicas{namespace="sandbox"}, "service", "$1", "deployment", "(.*)")
+      for: 30s
+      labels:
+        severity: warning
+      annotations:
+        summary: Available replicas differ from the desired count
+        description: Deployment {{ $labels.service }} has fewer available replicas than desired.

@@ -1,0 +1,131 @@
+# scrape targets of the sandbox; every target carries the `service` label the alert rules and
+# evidence templates group by. kube-prometheus-stack selects these by namespace.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: model-server
+  namespace: sandbox
+  labels:
+    app: model-server
+spec:
+  namespaceSelector:
+    matchNames:
+    - sandbox
+  selector:
+    matchLabels:
+      app: model-server
+  endpoints:
+  - port: http
+    path: /metrics
+    interval: 5s
+    relabelings:
+    - targetLabel: service
+      replacement: model-server
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: feature-worker
+  namespace: sandbox
+  labels:
+    app: feature-worker
+spec:
+  namespaceSelector:
+    matchNames:
+    - sandbox
+  selector:
+    matchLabels:
+      app: feature-worker
+  endpoints:
+  - port: metrics
+    path: /metrics
+    interval: 5s
+    relabelings:
+    - targetLabel: service
+      replacement: feature-worker
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: drift-monitor
+  namespace: sandbox
+  labels:
+    app: drift-monitor
+spec:
+  namespaceSelector:
+    matchNames:
+    - sandbox
+  selector:
+    matchLabels:
+      app: drift-monitor
+  endpoints:
+  - port: metrics
+    path: /metrics
+    interval: 5s
+    relabelings:
+    - targetLabel: service
+      replacement: drift-monitor
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: traffic-gen
+  namespace: sandbox
+  labels:
+    app: traffic-gen
+spec:
+  namespaceSelector:
+    matchNames:
+    - sandbox
+  selector:
+    matchLabels:
+      app: traffic-gen
+  endpoints:
+  - port: metrics
+    path: /metrics
+    interval: 5s
+    relabelings:
+    - targetLabel: service
+      replacement: traffic-gen
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: redis-exporter
+  namespace: sandbox
+  labels:
+    app: redis-exporter
+spec:
+  namespaceSelector:
+    matchNames:
+    - sandbox
+  selector:
+    matchLabels:
+      app: redis-exporter
+  endpoints:
+  - port: metrics
+    path: /metrics
+    interval: 5s
+    relabelings:
+    - targetLabel: service
+      replacement: redis
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: pushgateway
+  namespace: sandbox
+  labels:
+    app: pushgateway
+spec:
+  namespaceSelector:
+    matchNames:
+    - sandbox
+  selector:
+    matchLabels:
+      app: pushgateway
+  endpoints:
+  - port: metrics
+    path: /metrics
+    interval: 5s
+    honorLabels: true

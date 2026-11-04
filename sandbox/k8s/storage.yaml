@@ -1,0 +1,23 @@
+# volumes shared by the model server, the retraining job and the fault injector; kind's default
+# storage class lets pods on its single node share a ReadWriteOnce claim
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: model-registry
+  namespace: sandbox
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 128Mi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: training-data
+  namespace: sandbox
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 128Mi

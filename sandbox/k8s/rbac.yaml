@@ -1,0 +1,87 @@
+# The agent's service account: one namespace, get/list/patch on Deployments, their scale
+# subresource and CronJobs, get on pod logs, and get/list on pods to find which pods to read.
+# No delete, no Secrets, no ClusterRole. The executor runs under it, and so does the kubeconfig
+# the agent uses to read logs.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: incidentpilot-agent
+  namespace: sandbox
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: incidentpilot-agent
+  namespace: sandbox
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments", "deployments/scale"]
+    verbs: ["get", "list", "patch"]
+  - apiGroups: ["batch"]
+    resources: ["cronjobs"]
+    verbs: ["get", "list", "patch"]
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: incidentpilot-agent
+  namespace: sandbox
+subjects:
+  - kind: ServiceAccount
+    name: incidentpilot-agent
+    namespace: sandbox
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: incidentpilot-agent
+---
+# The fault injector breaks the sandbox on purpose, so it holds more than the agent: it deletes
+# pods, scales and patches Deployments, executes in pods to write log noise, and makes Jobs.
+# It is a separate account and the agent has no route to it.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: fault-injector
+  namespace: sandbox
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: fault-injector
+  namespace: sandbox
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments", "deployments/scale"]
+    verbs: ["get", "list", "patch"]
+  - apiGroups: ["batch"]
+    resources: ["cronjobs"]
+    verbs: ["get", "list"]
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["create"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "delete"]
+  - apiGroups: [""]
+    resources: ["pods/exec"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: fault-injector
+  namespace: sandbox
+subjects:
+  - kind: ServiceAccount
+    name: fault-injector
+    namespace: sandbox
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: fault-injector

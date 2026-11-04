@@ -1,0 +1,161 @@
+# the sandbox services, one Deployment each; the image is built from sandbox/Dockerfile and
+# loaded into kind by scripts/k8s_sandbox_up.sh. The healthy values of REFRESH_INTERVAL_SECONDS
+# and the model-server memory limit are restored by the fault injector, and a test keeps both
+# in step with the constants there.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: model-server
+  namespace: sandbox
+  labels: {app: model-server}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: model-server}
+  template:
+    metadata:
+      labels: {app: model-server}
+    spec:
+      containers:
+        - name: model-server
+          image: incidentpilot-sandbox:local
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "sandbox.model_server.app"]
+          env:
+            - {name: FEATURE_STORE_URL, value: "redis://toxiproxy:6380/0"}
+            - {name: REDIS_URL, value: "redis://redis:6379/0"}
+            - {name: MODEL_REGISTRY_DIR, value: /models}
+            - {name: MAX_CONCURRENCY, value: "2"}
+            - {name: SERVICE_TIME_MS, value: "50"}
+            - name: MODEL_SERVER_ADMIN_TOKEN
+              valueFrom: {secretKeyRef: {name: sandbox-secrets, key: MODEL_SERVER_ADMIN_TOKEN}}
+          ports: [{name: http, containerPort: 8080}]
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 3
+          resources:
+            requests: {memory: 128Mi, cpu: 100m}
+            limits: {memory: 256Mi}
+          volumeMounts:
+            - {name: model-registry, mountPath: /models}
+      volumes:
+        - name: model-registry
+          persistentVolumeClaim: {claimName: model-registry}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: model-server
+  namespace: sandbox
+  labels: {app: model-server}
+spec:
+  selector: {app: model-server}
+  ports: [{name: http, port: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: feature-worker
+  namespace: sandbox
+  labels: {app: feature-worker}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: feature-worker}
+  template:
+    metadata:
+      labels: {app: feature-worker}
+    spec:
+      containers:
+        - name: feature-worker
+          image: incidentpilot-sandbox:local
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "sandbox.feature_worker.worker"]
+          env:
+            - {name: REDIS_URL, value: "redis://redis:6379/0"}
+            - {name: REFRESH_INTERVAL_SECONDS, value: "30"}
+          ports: [{name: metrics, containerPort: 9102}]
+          resources:
+            requests: {memory: 64Mi, cpu: 50m}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: feature-worker
+  namespace: sandbox
+  labels: {app: feature-worker}
+spec:
+  selector: {app: feature-worker}
+  ports: [{name: metrics, port: 9102}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: drift-monitor
+  namespace: sandbox
+  labels: {app: drift-monitor}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: drift-monitor}
+  template:
+    metadata:
+      labels: {app: drift-monitor}
+    spec:
+      containers:
+        - name: drift-monitor
+          image: incidentpilot-sandbox:local
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "sandbox.drift_monitor.monitor"]
+          env:
+            - {name: REDIS_URL, value: "redis://redis:6379/0"}
+          ports: [{name: metrics, containerPort: 9104}]
+          resources:
+            requests: {memory: 64Mi, cpu: 50m}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: drift-monitor
+  namespace: sandbox
+  labels: {app: drift-monitor}
+spec:
+  selector: {app: drift-monitor}
+  ports: [{name: metrics, port: 9104}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: traffic-gen
+  namespace: sandbox
+  labels: {app: traffic-gen}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: traffic-gen}
+  template:
+    metadata:
+      labels: {app: traffic-gen}
+    spec:
+      containers:
+        - name: traffic-gen
+          image: incidentpilot-sandbox:local
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "sandbox.traffic_gen.generator"]
+          env:
+            - {name: REDIS_URL, value: "redis://redis:6379/0"}
+            - {name: BASE_RATE_RPS, value: "10"}
+            - {name: TARGET_URL, value: "http://model-server:8080/predict"}
+          ports: [{name: metrics, containerPort: 9105}]
+          resources:
+            requests: {memory: 64Mi, cpu: 50m}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: traffic-gen
+  namespace: sandbox
+  labels: {app: traffic-gen}
+spec:
+  selector: {app: traffic-gen}
+  ports: [{name: metrics, port: 9105}]

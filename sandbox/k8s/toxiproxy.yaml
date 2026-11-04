@@ -1,0 +1,55 @@
+# a test compares this config map with sandbox/toxiproxy.json, which Compose mounts
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: toxiproxy-config
+  namespace: sandbox
+data:
+  toxiproxy.json: |
+    [
+      {
+        "name": "redis",
+        "listen": "0.0.0.0:6380",
+        "upstream": "redis:6379",
+        "enabled": true
+      }
+    ]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: toxiproxy
+  namespace: sandbox
+  labels: {app: toxiproxy}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: toxiproxy}
+  template:
+    metadata:
+      labels: {app: toxiproxy}
+    spec:
+      containers:
+        - name: toxiproxy
+          image: ghcr.io/shopify/toxiproxy:2.9.0
+          args: ["-host=0.0.0.0", "-config=/config/toxiproxy.json"]
+          ports:
+            - {name: proxy, containerPort: 6380}
+            - {name: api, containerPort: 8474}
+          volumeMounts:
+            - {name: config, mountPath: /config, readOnly: true}
+      volumes:
+        - name: config
+          configMap: {name: toxiproxy-config}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: toxiproxy
+  namespace: sandbox
+  labels: {app: toxiproxy}
+spec:
+  selector: {app: toxiproxy}
+  ports:
+    - {name: proxy, port: 6380}
+    - {name: api, port: 8474}
