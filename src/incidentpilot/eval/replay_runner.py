@@ -92,6 +92,8 @@ def run_evidence_first(
     alerts_override: list[dict] | None = None,
     run_label: str = "evidence-first",
     profile: str = "sandbox",
+    postmortem_dir: Path | None = None,
+    postmortem_end_ts: datetime | None = None,
 ) -> ReplayRun:
     """
     Replay the evidence-first graph up to the proposal and report, never executing.
@@ -116,6 +118,10 @@ def run_evidence_first(
         Label used in the evaluation database name.
     profile : str
         Deployment profile.
+    postmortem_dir : Path | None
+        Directory for the postmortem the report node writes; none is written when None.
+    postmortem_end_ts : datetime | None
+        Instant until which the postmortem measures impact.
 
     Returns
     -------
@@ -137,6 +143,9 @@ def run_evidence_first(
         runbook_dict=load_runbooks(),
         model_override=model,
         db_path=db_path,
+        postmortem_dir=postmortem_dir,
+        postmortem_end_ts=postmortem_end_ts,
+        o_postmortem=postmortem_dir is not None,
     )
     with use_tool_context(context):
         state = build_graph(o_approval=False).invoke(

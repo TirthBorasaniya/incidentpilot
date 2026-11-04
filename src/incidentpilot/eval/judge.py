@@ -8,6 +8,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from incidentpilot.common.llm_client import LLMClient
+from incidentpilot.common.models import models_config
 
 # ============= Schemas =============
 
@@ -74,6 +75,45 @@ def assert_independent_judge(judge_model: str, generating_models: Iterable[str])
         raise JudgeIndependenceError(
             f"judge model {judge_model!r} generated the output it was asked to grade"
         )
+
+
+def select_independent_judge(
+    generating_models: Iterable[str], candidates_list: list[str] | None = None
+) -> str:
+    """
+    Choose the first candidate judge that did not generate the output to be graded.
+
+    Parameters
+    ----------
+    generating_models : Iterable[str]
+        Every model that produced any part of the output.
+    candidates_list : list[str] | None
+        Judges in order of preference; `judge_model` then `judge_fallback_models` of
+        `configs/models.yaml` when None.
+
+    Returns
+    -------
+    judge_model : str
+        The first candidate that is not among the generating models.
+
+    Raises
+    ------
+    JudgeIndependenceError
+        If the generating model is unknown, or every candidate generated the output.
+    """
+    generating_set = {model.strip().lower() for model in generating_models}
+    if not generating_set:
+        assert_independent_judge("", [])
+    if candidates_list is None:
+        config_dict = models_config()
+        candidates_list = [
+            config_dict["judge_model"],
+            *config_dict.get("judge_fallback_models", []),
+        ]
+    for candidate in candidates_list:
+        if candidate.strip().lower() not in generating_set:
+            return candidate
+    raise JudgeIndependenceError("every candidate judge generated the output to be graded")
 
 
 # ============= Judge calls =============
