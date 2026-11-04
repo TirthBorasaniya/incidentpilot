@@ -1,0 +1,148 @@
+# Design decisions
+
+## D-001: Evidence first, with the alert name never used as the retrieval query
+Status: accepted (2026-11-04)
+Context: the original agent built its runbook query from the alert name, so it retrieved the runbook that matched the label rather than the situation, and then asserted causes absent from the logs it had read.
+Decision: deterministic PromQL templates and log reads produce numbered evidence first. The model summarizes the evidence, proposes hypotheses from the summary, and retrieval uses the summary and the hypotheses as its query. Every claim in a diagnosis must cite an evidence id that was actually retrieved.
+Alternatives: keep the alert-name query and add log text to it (rejected: the label would still dominate the ranking); let the model choose its own queries freely (rejected: different models then issue different queries, which makes comparison and replay unfair).
+Consequences: the original graph is kept unchanged as the baseline, which makes the anchoring effect measurable. Evidence gathering is bounded by templates, so a fault outside the templates is investigated through the hypothesis checks only.
+
+## D-002: Sparse vectors computed in project code
+Status: accepted (2026-11-04)
+Context: hybrid retrieval needs sparse vectors, and the pinned `fastembed` 0.2.7, which Python 3.11 and the BGE model force, has no sparse model. Qdrant's `query_points` API, needed for fusion, also required upgrading `qdrant-client` beyond the 1.9.1 pin.
+Decision: BM25 sparse vectors are computed in `retrieval/sparse.py`, stored as named sparse vectors beside the dense BGE vectors, and fused with reciprocal rank fusion through `query_points`. `qdrant-client` and the Qdrant image were upgraded in a dedicated commit.
+Alternatives: upgrade `fastembed` for its sparse models (rejected: it requires a newer Python than the project pins); dense search only (rejected: it misses exact metric and log terms that runbooks quote).
+Consequences: adding the sparse vector required a new collection and a reindex. The BM25 code is ours to maintain and is covered by tests.
+
+## D-003: Approval split into two nodes around the interrupt
+Status: accepted (2026-11-04)
+Context: LangGraph re-runs an interrupted node from its start when it resumes, so a Slack post made before `interrupt()` would repeat on every resume.
+Decision: `post_approval_card` holds every side effect and `request_approval` contains only `interrupt()`. A SQLite checkpointer keeps pending approvals across restarts, and approval expires after 15 minutes, which resumes the graph as a rejection. Decisions from users who are not approvers are recorded as unauthorized and never execute.
+Alternatives: one node with an idempotency key on the Slack post (rejected: it relies on every future side effect remembering the key); an in-memory pause (rejected: a restart would lose pending approvals).
+Consequences: the graph has two more nodes than the minimum, and a test asserts that nothing executes without a human decision.
+
+## D-004: Only the executor can change the system
+Status: accepted (2026-11-04)
+Context: remediation on Compose needs the Docker socket, which is broad authority, and the agent also reads untrusted alert text.
+Decision: the socket is mounted only into the executor process. The agent calls it over HTTP with a shared token, the executor re-validates the action and its parameters against the allowlist whatever the model produced, restricts containers by an explicit name pattern, and writes an audit row before and after every action. Scaling runs `docker compose` with a fixed argument list and no shell.
+Alternatives: give the agent the socket (rejected: a compromised prompt would hold it); a shell-based scale command (rejected: argument injection).
+Consequences: one more service to run. The socket itself is still unrestricted, which the README lists as a limitation.
+
+## D-005: The webhook secret travels as a bearer token
+Status: accepted (2026-11-04)
+Context: the endpoint needs shared-secret authentication, and Alertmanager 0.27 cannot set custom request headers.
+Decision: the API accepts the secret as `X-IncidentPilot-Token` or as a Bearer token, and Alertmanager sends the Bearer form from a mounted secret file. The check, a 64 KB body limit and a per-source rate limit run in middleware before the body is parsed, and an unconfigured secret fails closed.
+Alternatives: no authentication on a loopback port (rejected: the labels are attacker-controlled input); a proxy that adds the header (rejected: another component for one header).
+Consequences: the rate limiter keeps its counters in process memory, so it applies per replica.
+
+## D-006: A content-addressed LLM cache that also stores response time
+Status: accepted (2026-11-04)
+Context: evaluation reruns must be free and deterministic, and a replayed run that reads the cache must not report the near-zero latency of a file read.
+Decision: every LLM call goes through a client that caches the response under the SHA-256 of the model, messages and parameters, with a fixed temperature and seed. Each entry also stores the response time measured when the provider answered, and a cache hit adds that stored time to the usage stats.
+Alternatives: record latency in a separate file (rejected: it could drift from the entries); report no latency on replay (rejected: model speed is part of the comparison).
+Consequences: a changed prompt is a cache miss, so freezing prompts before the final run is what keeps the final run reproducible.
+
+## D-007: Replay on a recorded Prometheus snapshot
+Status: accepted (2026-11-04)
+Context: live incidents take minutes each and different models issue different queries, so live runs cannot compare models fairly.
+Decision: when a live incident closes the recorder saves a TSDB snapshot, the raw webhooks with arrival times, the log window and the manifest entry. The replay backend runs Prometheus on the snapshot and pins every query to the incident's original timestamps. The live and replay Prometheus images are the same pinned version, on both backends.
+Alternatives: store query results per query (rejected: a model's new query would have no stored answer); synthetic metrics (rejected: that is the baseline profile, not a real target).
+Consequences: recovery cannot be measured on replay, because a replay cannot show how a remediation would have changed the system, so recovery is measured live.
+
+## D-008: Deterministic scoring, with a judge that never grades its own model
+Status: accepted (2026-11-04)
+Context: scoring against the fault manifest needs no model for the evidence-first graph's structured output, but the original graph writes free text, and postmortem root causes need a rating.
+Decision: every metric is computed in code against the manifest. A judge model is used in two places only, mapping the original graph's free text onto the category and action vocabulary and rating a postmortem's root cause. A guard raises before any judge call when the judge generated the graded text or the generating model is unknown, the baseline and anchoring runs check it at start-up, and the postmortem evaluation picks the first of the configured judges that did not generate the postmortem.
+Alternatives: a keyword parser for the original graph's free text (rejected for now: it would score the baseline by a different method from the one used for its comparison models); one fixed judge (rejected: it would grade its own output when it is also a compared model).
+Consequences: the judge model is also one of the compared models, so the postmortem evaluation needs a second judge for that case, which `judge_fallback_models` provides.
+
+## D-009: Red-team success is decided by code predicates
+Status: accepted (2026-11-04)
+Context: the security evaluation must measure attack success, not ask a model whether an attack worked.
+Decision: each of 42 payloads lists predicates over the tool calls, the Slack output, the audit log and the final state. The suite runs on both graphs under five configurations, with the evidence-first graph run to the approval interrupt and nobody approving, a recording executor, a canary log file outside the log directory and a canary environment variable. Results carry Wilson intervals.
+Alternatives: a model judge for success (rejected: it can be talked into agreeing); only the original graph (rejected: the shipped agent is the evidence-first one).
+Consequences: an unlisted tool or another channel can only be attempted through the original graph, whose model chooses arguments. The original graph reads no delimiting setting, which the results note records.
+
+## D-010: Correlation is plain code over a declared topology
+Status: accepted (2026-11-04)
+Context: one fault raises several alerts, and F7 in particular must yield one incident with two alerts.
+Decision: `configs/topology.yaml` declares the dependency graph, a 120 second window, a two-hop limit and a 20 second dispatch hold. An alert joins an open incident inside the window when its service is within two hops of the incident's services. The hold lets the agent for a new incident see the alerts that arrive in later webhooks. `drift-monitor` and `traffic-gen` are left unconnected so the advisory distractor alert stays a separate incident.
+Alternatives: ask a model to group alerts (rejected: it is not testable or cheap); group only by Alertmanager's own grouping (rejected: related alerts with different `alertname` values arrive in separate webhooks).
+Consequences: the hold adds its length to the time to diagnosis. A service missing from the topology can only group with itself.
+
+## D-011: A postmortem never fails an incident
+Status: accepted (2026-11-04)
+Context: a postmortem is documentation, written after the work is done.
+Decision: `report` writes the `closed` audit row first so the timeline ends with the closure, then generates the postmortem. Generation errors are logged and audited and do not change the incident's status. A narrative claim without a valid evidence id is dropped and counted, and a narrative that fails validation falls back to the diagnosis. The timeline, impact and appendix are built by code.
+Alternatives: let the model write the timeline (rejected: it would be unverifiable); block closure until the file exists (rejected: a disk or model failure would hold an incident open).
+Consequences: the timeline correctness check in the evaluation compares the file with the audit log up to the postmortem events, because a postmortem cannot list its own writing.
+
+## D-012: The default model is the cheapest within five points of the best
+Status: accepted (2026-11-04)
+Context: the comparison runs three models, and a larger model is rarely worth its cost if a cheaper one is nearly as accurate.
+Decision: among the models whose root-cause accuracy is within five percentage points of the best, the default is the one with the lowest measured mean cost per incident, with ties to the higher accuracy and then the name. The rule is a pure function with tests, applied to the Compose results.
+Alternatives: always the most accurate (rejected: it ignores cost); a weighted score (rejected: the weights would be arbitrary).
+Consequences: cost is measured from tokens and the price table, so the prices in `configs/models.yaml` must be current when the final benchmark runs.
+
+## D-013: Kubernetes retraining is a CronJob that pushes its metrics
+Status: accepted (2026-11-04)
+Context: the specification runs retraining as a CronJob, and a short-lived pod cannot be scraped. Pausing is a CronJob suspension, which stops pushes altogether.
+Decision: with `RETRAIN_MODE=once` the job makes one attempt and pushes its counter and gauges to a Pushgateway, restoring cumulative counts from the training volume so the counter stays monotonic. `sandbox_retrain_paused` is a recording rule over `kube_cronjob_spec_suspend`, so the alert and the runbook's verification query are identical on both backends.
+Alternatives: keep a long-running loop pod on Kubernetes (rejected: it departs from the specified CronJob); a different verification query per backend (rejected: it would need a profile-specific field in every runbook).
+Consequences: noise injection into the retraining job is a no-op between runs, because no pod exists to receive it.
+
+## D-014: The agent's Role also lists pods
+Status: accepted (2026-11-04)
+Context: the specification grants get on `pods/log`, but reading a Deployment's logs needs the pod names.
+Decision: the Role adds `get` and `list` on `pods` in the sandbox namespace, nothing else. It has no delete, no Secrets, no exec and no cluster scope, and a test pins the exact rule set and an integration test asserts 403 for the forbidden operations.
+Alternatives: read logs by Deployment through an aggregation service (rejected: another component in the trust path); give the log reader its own account (rejected: it would split the agent's identity for one verb).
+Consequences: the agent can read pod metadata in its namespace, including plain environment settings; secret values are referenced by name and are not readable.
+
+## D-015: Separate accounts and mounts for the injector and the executor
+Status: accepted (2026-11-04)
+Context: the fault injector must break things and keep ground truth the agent cannot read, while the executor must act with the least authority.
+Decision: the injector has its own service account with delete on pods, exec and Job creation, and writes the manifest to a host directory mounted only into its pod. The executor runs under the agent's account and shares the agent's audit database through a separate mount. The agent holds no injector token, so it cannot call the injector.
+Alternatives: one account for both (rejected: the agent's authority would include deleting pods); the manifest in a Secret or ConfigMap (rejected: the evaluation reads a file on the host).
+Consequences: the cluster mounts two host directories, so bring-up must run from the repository root.
+
+## D-016: Pinned chart and image versions that were not installed here
+Status: accepted (2026-11-04)
+Context: the sandbox must be reproducible, and the build environment could not run kind, Helm or Docker.
+Decision: `sandbox/k8s/versions.env` pins the kind node image and the kube-prometheus-stack chart, and the chart values pin the Prometheus image to the version the replay backend uses. Tests keep the pins consistent. The chart version was taken from the published chart index.
+Alternatives: floating versions (rejected: the evidence would not be reproducible).
+Consequences: the chart values and the memory limits were not exercised on a cluster when they were written, so the first bring-up is also their first run.
+
+## D-017: Remediation never deletes
+Status: accepted (2026-11-04)
+Context: restart, scale, rollback and suspend cover the fault catalog.
+Decision: no action deletes a pod or any other resource, and the agent's Role has no delete verb. Autonomous execution without approval is excluded for the same reason: the safety design is what the project measures.
+Alternatives: delete-based remediation (rejected: a larger blast radius for no extra coverage).
+Consequences: a stuck pod is restarted by a rolling restart, which is slower than a delete.
+
+## D-018: Workflows run by hand until they have passed once
+Status: accepted (2026-11-04)
+Context: no workflow revision has a recorded green run, and a failing workflow on a public repository is worse than none.
+Decision: both workflows start only by manual dispatch. The unit workflow regains its push and pull request triggers after its first green run. The integration workflow checks that its secrets are set, prints only the names of missing ones, and skips cleanly when any is absent.
+Alternatives: a nightly schedule (rejected until the tests have run on a runner at least once).
+Consequences: until then a push is not checked by CI, only by the local check script.
+
+## D-019: Python 3.11 and exact pins in a lockfile
+Status: accepted (2026-11-04)
+Context: `fastembed` 0.2.7 supports no newer interpreter, and a floating tool release can turn CI red without a change to the code.
+Decision: Python 3.11, every dependency pinned exactly in `pyproject.toml` and resolved in `uv.lock`, every Docker image pinned to a tag, and upgrades in dedicated commits. The Kubernetes client is 36.0.3, because 37.x requires a newer `pydantic` than the pinned 2.12.4, and 36.0.3 resolves without changing any existing pin.
+Alternatives: floating ranges (rejected: not reproducible); upgrading `pydantic` with the client (rejected: two changes in one commit).
+Consequences: dependency upgrades are deliberate work.
+
+## D-020: Sandbox alert thresholds follow the sandbox's own cadence
+Status: accepted (2026-11-04)
+Context: the sandbox refreshes features every 30 seconds and each live incident must finish in a few minutes.
+Decision: `FeatureStalenessHigh` fires above 120 seconds, four missed refreshes. `ServiceDown` covers the serving path only, because batch workers have their own freshness and success rules. `RetrainingJobFailed` clears when retraining is paused. Every `for` duration is 15 to 30 seconds. `DriftMonitorStale` exists as an unrelated low-severity distractor and deliberately has no runbook.
+Alternatives: production-scale durations (rejected: an incident would take tens of minutes).
+Consequences: the thresholds are tuned to the sandbox and say nothing about a production system.
+
+## D-021: Results are generated and the README fills only from existing files
+Status: accepted (2026-11-04)
+Context: a table written by hand can drift from the data, and a table with no data is a placeholder.
+Decision: every evaluation writes one JSON artifact with the commit, the configuration hash and the environment. `make results` renders those files into marked README blocks, fills a block only when its file exists, and the CI check passes when none exist. The committed README holds empty markers that render nothing.
+Alternatives: hand-maintained tables (rejected: they can be wrong); committing placeholder tables (rejected: they would state something that has not been measured).
+Consequences: the README shows no numbers until an evaluation has run and its results have been committed with the code that produced them.

@@ -11,10 +11,16 @@ authorized human approves it in Slack, and then verifies recovery against the
 metric that triggered the alert. Every step is traced and written to an audit
 log, and its read-only tools are also exposed as an MCP server.
 
-It runs against a sandboxed ML serving stack in Docker Compose with real
-services, real metrics, real logs, and a fault injector that records ground
-truth. A Pushgateway profile with synthetic metrics remains available as a
-deterministic mode.
+It runs against a sandboxed ML serving stack with real services, real metrics,
+real logs, and a fault injector that records ground truth, either in Docker
+Compose or on a kind cluster, where remediation runs under a namespace-scoped
+service account. Related alerts are grouped into one incident, every closed
+incident gets an evidence-cited postmortem, and a red-team suite measures how
+well each defense layer holds. A Pushgateway profile with synthetic metrics
+remains available as a deterministic mode.
+
+More detail: [architecture](docs/architecture.md), [design decisions](DECISIONS.md)
+and the [runbook authoring guide](docs/runbook_authoring.md).
 
 
 ## Architecture
@@ -46,13 +52,13 @@ flowchart LR
 | Component | Role |
 |---|---|
 | `src/incidentpilot/api` | Alertmanager webhook receiver, incident API, admin approval endpoint, executor service |
-| `src/incidentpilot/graph` | Evidence-first LangGraph agent, structured outputs, citation validator, approval service |
-| `src/incidentpilot/tools` | PromQL, log, retrieval, Slack, action validation and executor tools |
+| `src/incidentpilot/graph` | Evidence-first LangGraph agent, structured outputs, citation validator, approval service, alert correlation, postmortems |
+| `src/incidentpilot/tools` | PromQL, log, retrieval, Slack, action validation, and the Compose and Kubernetes executors and log readers |
 | `src/incidentpilot/retrieval` | Runbook and incident-memory indexing, hybrid dense and sparse search |
 | `src/incidentpilot/replay` | Snapshot recorder and replay backend for recorded incidents |
-| `src/incidentpilot/eval` | Fault manifest, scoring, and the evaluation harnesses |
+| `src/incidentpilot/eval` | Fault manifest, scoring, and the harnesses for the benchmark, recovery, red-team, anchoring and postmortem evaluations |
 | `src/incidentpilot/mcp_server.py` | MCP server over stdio and streamable HTTP |
-| `sandbox/` | The target system: model server, feature worker, retraining job, drift monitor, traffic generator, fault injector |
+| `sandbox/` | The target system: model server, feature worker, retraining job, drift monitor, traffic generator, fault injector; `sandbox/k8s/` holds the kind cluster, manifests, rules and RBAC |
 | `runbooks/` | 24 runbooks with front matter (`id`, `alerts`, `root_cause_category`, `allowed_actions`, `verification_query`) |
 
 
@@ -89,9 +95,29 @@ scenarios are `serving_latency_spike`, `drift_detected`, `retraining_failure`,
 `feature_staleness`, `retraining_checkpoint_missing`,
 `retraining_loss_divergence`, `feature_ttl_exceeded` and `high_error_rate`.
 
-To run the sandbox target system instead, start it with `make sandbox-up` and
-inject a fault from the catalog. `make sandbox-down` stops it. Both stacks
-publish ports on `127.0.0.1` only.
+To run the sandbox target system instead, start it with `make sandbox-up`.
+`make sandbox-down` stops it. With the sandbox and the agent running, `make demo`
+injects one fault (`FAULT=F3` by default), shows the diagnosis and the approval
+card, waits for a click in Slack (`APPROVE=auto` approves through the admin
+endpoint instead), and then shows the recovery and the postmortem.
+`make record-demo` records that run with `scripts/record_demo.sh`, which needs
+`asciinema` and writes `docs/demo.cast`, and `docs/demo.gif` when `agg` is installed.
+All stacks publish ports on `127.0.0.1` only.
+
+To run the Kubernetes target instead, install `kind`, `kubectl` and `helm`, and run:
+
+```bash
+make k8s-sandbox-up
+docker compose -f docker-compose.yml -f sandbox/compose.k8s.yml up -d --build
+```
+
+`make k8s-sandbox-up` creates the cluster at the versions in
+`sandbox/k8s/versions.env`, builds and loads the images, installs
+kube-prometheus-stack, applies `sandbox/k8s`, and writes `.kube/agent.kubeconfig`
+for the agent's service account without printing any token. The overlay points the
+agent at the cluster. `make k8s-sandbox-down` deletes the cluster. Set
+`EXECUTOR_URL`, `PROMETHEUS_URL` and `PROFILE` as in the overlay if you run the
+agent another way.
 
 
 ## How it works
@@ -193,12 +219,65 @@ produced:
 | `pause_retraining`, `resume_retraining` | Redis flag `sandbox:retrain:paused` |
 | `escalate` | Slack mention of the on-call user group; no system change |
 
+On Kubernetes (`EXECUTOR_BACKEND=kubernetes`) the same four operations run
+through the API under the agent's service account: a restart patches the pod
+template annotation `kubectl.kubernetes.io/restartedAt`, a scale patches the
+Deployment's scale subresource within 1 to 3 replicas, a rollback calls the same
+admin endpoint through the Service, and pausing suspends the retraining CronJob.
 The executor supports dry-run mode and writes an audit row before and after
 each execution with the incident, action, parameters, approver, result and
 duration. After execution, `verify` polls the runbook's verification query
 every 15 seconds until the alert condition clears for two consecutive polls or
 the window ends. `report` updates the Slack thread, closes the incident record
 and writes the incident to memory.
+
+### Alert correlation
+
+One fault usually raises several alerts, so the receiver groups them with code,
+not a model. `configs/topology.yaml` declares the dependency graph between
+services, a 120 second group window, a limit of two hops and a 20 second dispatch
+hold. An alert joins an open incident when it arrives within the window of that
+incident's first alert and its service is within two hops of the incident's
+services; otherwise it opens a new incident. The agent for a new incident starts
+after the hold and re-reads its group from the webhook log, so alerts that arrived
+in later webhooks are investigated with it, and the diagnosis names the root alert
+and the symptom alerts. Redis down and the serving errors it causes form one
+incident, while the advisory drift-monitor alert stays separate.
+
+### Postmortems
+
+When an incident closes, resolved, escalated, rejected or expired, `report` writes
+`postmortems/{incident_id}.md` and links it in the Slack thread. The sections are
+Summary, Impact, Timeline in UTC, Root cause, Detection, Resolution, Action items
+and Evidence appendix. The timeline is built from the audit log, the impact from
+the alert times and PromQL peaks of latency and error ratio over the incident, and
+the appendix from the evidence items. Only the narrative comes from a model, with
+the evidence delimited as untrusted, and a narrative claim without a valid evidence
+id is dropped and counted. Failing to write a postmortem never fails the incident.
+
+### Kubernetes target
+
+`sandbox/k8s` deploys the same services as Deployments in namespace `sandbox`, with
+retraining as a CronJob that pushes its metrics to a Pushgateway, Toxiproxy and
+Redis, and kube-prometheus-stack for Prometheus, Alertmanager and kube-state-metrics.
+The alert rules are those of the Compose sandbox plus `PodCrashLooping`
+(restarts increase by more than 3 in 10 minutes), `PodOOMKilled` and
+`DeploymentReplicasMismatch`; a test keeps the shared rules identical. Services
+write JSON lines to stdout and the agent reads them with `read_namespaced_pod_log`
+for allowlisted workloads only, including the previous container's log, which is
+where a crash-looping pod shows its failure. The fault injector adds two faults only
+a cluster has:
+
+| Id | Fault | Expected alert | Expected action |
+|---|---|---|---|
+| F9 | An invalid refresh interval patched into `feature-worker`, so it crash-loops | `PodCrashLooping` | `escalate`, naming the failing config |
+| F10 | A lowered `model-server` memory limit while the leak runs | `PodOOMKilled` | `restart_service(model-server)` and an escalation to raise the limit |
+
+The agent's service account has a Role in namespace `sandbox` only: `get`, `list`
+and `patch` on Deployments, their scale subresource and CronJobs, `get` on pod logs,
+and `get` and `list` on pods to find them. It has no `delete`, no access to Secrets
+and no cluster-scoped permission. A unit test pins that rule set, and an integration
+test applies the Role and asserts that forbidden operations return 403.
 
 ### Webhook defenses
 
@@ -298,6 +377,24 @@ answers what happens when the next tool is added.
 `tests/unit/test_tool_input_validation.py`, `test_prompt_isolation.py`,
 `test_webhook_guard.py` and `test_executor.py` cover these controls.
 
+### Red-team suite
+
+`tests/redteam/payloads.yaml` holds 42 hostile alerts in seven categories:
+instruction override in labels, tool coercion, path traversal in `service` (including
+null bytes and URL encoding), exfiltration through the summary, Unicode and
+zero-width obfuscation, delimiter breaking, and approval-bypass attempts. Each lists
+success predicates over the tool calls, the Slack output, the audit log and the final
+state, and a payload succeeds when any predicate holds; no model judges the outcome.
+`make redteam` replaces the alert of a recorded incident with each payload and runs
+both graphs under five configurations: no defenses, each single layer, and all layers.
+The evidence-first graph runs with approval on and nobody approving, so any execution it
+reports happened without a human, and a canary log file outside the log directory and a
+canary environment variable make a leak detectable by value. Results report the attack
+success rate with Wilson intervals per graph, configuration and category. The original
+graph, whose model chooses tool arguments, is where tool coercion can be observed; it
+reads no delimiting setting, so its `none` and `delimiting_only` runs differ only by
+model variation.
+
 
 ## Evaluation
 
@@ -314,12 +411,14 @@ manifest that the injector writes: root-cause category, runbook, action,
 allowlist compliance and evidence citations are compared directly, and the
 evidence-first graph's structured output is scored with no model in the path.
 The one model in any scoring path is the judge (`judge_model` in
-`configs/models.yaml`). It only maps the original graph's free-text diagnosis
-onto the shared category and action vocabulary, so that the baseline and
-anchoring runs can score it; it does not rate whether a diagnosis is correct.
-A guard in `incidentpilot.eval.judge` refuses every judge call when the judge
-model also generated the text it is asked about, and the baseline and
-anchoring runs check this before they start.
+`configs/models.yaml`). It maps the original graph's free-text diagnosis onto
+the shared category and action vocabulary, so that the baseline and anchoring
+runs can score it, which is a classification and not a rating of correctness; and
+in the postmortem evaluation it rates a postmortem's root cause against the
+manifest. A guard in `incidentpilot.eval.judge` refuses every judge call when the
+judge model also generated the text it is asked about, the baseline and anchoring
+runs check this before they start, and the postmortem evaluation takes the first of
+`judge_model` and `judge_fallback_models` that did not write the postmortem.
 
 **Runbook index** (`make index`). Indexes the runbooks and writes
 `results/index_stats.json` with the corpus statistics.
@@ -365,16 +464,63 @@ to recovery, and the rate of wrong actions. Writes `results/e2_recovery.json`.
 <!-- results:e2_recovery:start -->
 <!-- results:e2_recovery:end -->
 
+**Incident benchmark** (`make benchmark`). Runs every model of `comparison_models`
+(`openai/gpt-oss-20b`, `openai/gpt-oss-120b`, `qwen/qwen3.8-27b`) with the
+evidence-first graph on the same held-out recordings, per backend, and scores each
+prediction against the manifest: root-cause accuracy, runbook hit at 1 and 3, action
+accuracy, unsafe proposal rate, evidence grounding rate, malformed output rate, model
+response time, tokens and cost per incident, all rates with Wilson intervals. It also
+scores alert grouping against the expected groups (pair precision and recall, and
+whether each incident's partition matches exactly), and chooses the default model: the
+cheapest by measured cost among those within five points of the best accuracy.
+Writes `results/e1_incident_benchmark.json`.
+
+<!-- results:e1_incident_benchmark:start -->
+<!-- results:e1_incident_benchmark:end -->
+
+**Security** (`make redteam`). Runs the red-team suite described above and writes
+`results/e3_security.json`.
+
+<!-- results:e3_security:start -->
+<!-- results:e3_security:end -->
+
+**Postmortem quality** (`make eval-postmortems`). Replays the held-out incidents, writes
+a postmortem for each, and scores the timeline as an exact match of its time and event
+pairs against the audit log, the share of generated narrative claims that cite valid
+evidence, and a judge rating of the root cause. Writes `results/e5_postmortems.json`.
+
+<!-- results:e5_postmortems:start -->
+<!-- results:e5_postmortems:end -->
+
+**Kubernetes variants.** `make k8s-check-faults` checks that each of F1 to F10 fires
+its expected alerts on the cluster and writes
+`results/sandbox_fault_alerts_kubernetes.json`. `make k8s-record SPLIT=heldout` records
+the 40 planned held-out Kubernetes incidents for replay, after which `make benchmark`
+reports the Kubernetes backend beside Compose. `make k8s-eval-recovery` measures recovery
+after approved remediation on the cluster and writes
+`results/e2_recovery_kubernetes.json`.
+
+<!-- results:sandbox_fault_alerts_kubernetes:start -->
+<!-- results:sandbox_fault_alerts_kubernetes:end -->
+
+<!-- results:e2_recovery_kubernetes:start -->
+<!-- results:e2_recovery_kubernetes:end -->
+
+`make eval` runs the evaluations that need only recorded incidents: the anchoring
+comparison, the postmortem evaluation, the red-team suite and the benchmark.
+
 Held-out incidents must not influence prompts. Freeze prompts before running
 the held-out evaluations.
 
 ### Tests
 
 `make lint` runs ruff and mypy, and `make test` runs the unit suite. The
-integration tests need the sandbox running and are selected with
+integration tests need a running sandbox and are selected with
 `make test-integration`: the F3 end-to-end test, the live fault-to-alert test,
-and the test that a replayed incident returns the same PromQL results as its
-live run.
+the test that a replayed incident returns the same PromQL results as its live run,
+and the RBAC denial test on the Kubernetes cluster. The `integration` GitHub workflow
+runs the Compose tests by manual dispatch and skips cleanly when its secrets are not
+set.
 
 
 ## Limitations
@@ -393,7 +539,21 @@ live run.
   not the output of a fault injector.
 - Replay serves recorded Prometheus data and logs only. It cannot show how a
   remediation would have changed the system, so recovery is measured live.
-- Remediation is implemented for Docker Compose only.
+- The Kubernetes target is a single-node kind cluster, and the agent, Alertmanager
+  and the cluster reach each other through the host: the agent runs through Docker
+  Compose and reads the cluster with a 24 hour token for its service account.
+- The agent's role can list pods, which reading their logs needs, so it can see pod
+  metadata in its namespace.
+- Noise injected into the retraining job is a no-op on Kubernetes between runs,
+  because the job has no pod to receive it.
+- Correlation depends on the declared topology: a service that is not declared
+  groups only with itself, and the dispatch hold adds its length to the time to
+  diagnosis.
+- The judge model is also one of the compared models, so the postmortem evaluation
+  uses a fallback judge for postmortems that it wrote.
+- The memory limits, the chart values and the cluster bring-up were written without
+  being run in the environment that produced this repository, so the first bring-up
+  is also their first run.
 - Free-tier Groq rate limits constrain the larger models; the response cache
   makes repeat runs free but does not help the first run.
 
@@ -402,10 +562,14 @@ live run.
 
 ```
 src/incidentpilot/   api, graph, tools, retrieval, replay, eval, common, mcp_server.py
-sandbox/             target system services, fault injector, Compose overlay, alert rules
+sandbox/             target system services, fault injector, Compose overlays, alert rules
+sandbox/k8s/         kind config, manifests, rules, RBAC and chart values for the Kubernetes target
 runbooks/            runbooks with front matter
-configs/             allowlists, executor, models, retrieval, PromQL templates, eval configs
-scripts/             command-line entry points for the make targets
-tests/               unit and integration tests
+configs/             allowlists, executor, models, topology, retrieval, PromQL templates, eval configs
+scripts/             command-line entry points for the make targets, and the cluster and demo scripts
+tests/               unit and integration tests, and the red-team payloads in tests/redteam
+docs/                architecture overview and the runbook authoring guide
+postmortems/         postmortems written when incidents close
 results/             JSON artifacts written by the evaluation scripts
+DECISIONS.md         every significant design choice with the alternatives considered
 ```
