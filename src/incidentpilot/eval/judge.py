@@ -1,6 +1,8 @@
 """LLM judge used only by the evaluation: maps free-text diagnoses from the original graph
-onto the shared category and action vocabulary, and rates postmortem root causes."""
+onto the shared category and action vocabulary, and rates postmortem root causes. Every
+judge call is refused when the judge model generated the text it is asked to grade."""
 
+from collections.abc import Iterable
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -40,6 +42,40 @@ names the injected fault's mechanism, partially_correct when it names the affect
 component but the wrong mechanism, and incorrect otherwise."""
 
 
+# ============= Independence guard =============
+
+
+class JudgeIndependenceError(RuntimeError):
+    """Raised when the judge model is asked to grade output that it generated itself."""
+
+
+def assert_independent_judge(judge_model: str, generating_models: Iterable[str]) -> None:
+    """
+    Fail if the judge model also generated the output it is about to grade.
+
+    Parameters
+    ----------
+    judge_model : str
+        Model that will act as judge.
+    generating_models : Iterable[str]
+        Every model that produced any part of the graded output. It must not be empty,
+        because a judge call whose provenance is unknown cannot be shown to be independent.
+
+    Raises
+    ------
+    JudgeIndependenceError
+        If no generating model is given, or the judge is one of them. Comparison ignores
+        case and surrounding whitespace.
+    """
+    generating_set = {model.strip().lower() for model in generating_models}
+    if not generating_set:
+        raise JudgeIndependenceError("refusing to judge output whose generating model is unknown")
+    if judge_model.strip().lower() in generating_set:
+        raise JudgeIndependenceError(
+            f"judge model {judge_model!r} generated the output it was asked to grade"
+        )
+
+
 # ============= Judge calls =============
 
 
@@ -49,6 +85,7 @@ def classify_legacy_diagnosis(
     diagnosis_text: str,
     categories_list: list[str],
     actions_list: list[str],
+    generated_by: Iterable[str],
 ) -> LegacyClassification | None:
     """
     Map a free-text diagnosis onto the category and action vocabulary.
@@ -65,12 +102,20 @@ def classify_legacy_diagnosis(
         Allowed root cause categories.
     actions_list : list[str]
         Allowed actions.
+    generated_by : Iterable[str]
+        Models that generated the diagnosis; the judge must not be one of them.
 
     Returns
     -------
     classification : LegacyClassification | None
         Mapping, or None when the judge output failed validation twice.
+
+    Raises
+    ------
+    JudgeIndependenceError
+        If the judge model generated the diagnosis, checked before any judge call.
     """
+    assert_independent_judge(judge_model, generated_by)
 
     def check_vocabulary(classification: LegacyClassification) -> None:
         if classification.root_cause_category not in categories_list:
@@ -93,7 +138,11 @@ def classify_legacy_diagnosis(
 
 
 def rate_root_cause(
-    llm_client: LLMClient, judge_model: str, stated_root_cause: str, fault_description: str
+    llm_client: LLMClient,
+    judge_model: str,
+    stated_root_cause: str,
+    fault_description: str,
+    generated_by: Iterable[str],
 ) -> RootCauseRating | None:
     """
     Rate a stated root cause against the injected fault.
@@ -108,12 +157,20 @@ def rate_root_cause(
         Root cause section of the postmortem.
     fault_description : str
         Injected fault name, category, and parameters from the manifest.
+    generated_by : Iterable[str]
+        Models that generated the stated root cause; the judge must not be one of them.
 
     Returns
     -------
     rating : RootCauseRating | None
         Rating, or None when the judge output failed validation twice.
+
+    Raises
+    ------
+    JudgeIndependenceError
+        If the judge model generated the root cause, checked before any judge call.
     """
+    assert_independent_judge(judge_model, generated_by)
     messages = [
         {"role": "system", "content": ROOT_CAUSE_SYSTEM_PROMPT},
         {

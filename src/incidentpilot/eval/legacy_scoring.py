@@ -103,7 +103,8 @@ def legacy_prediction(
     events_list : list[dict]
         Tool events recorded by the tool context.
     llm_stats : dict
-        `UsageStats` fields of the agent's client (not the judge's).
+        `UsageStats` fields of the agent's client (not the judge's). Its `per_model_tokens`
+        keys are the models that generated the diagnosis, and the judge must not be one.
     malformed_count : int
         Malformed tool-call fallbacks during the run.
     judge_client : LLMClient
@@ -124,8 +125,14 @@ def legacy_prediction(
     prediction : dict
         Keys consumed by `scoring.score_incident`.
     """
+    per_model_tokens = llm_stats.get("per_model_tokens") or {}
     classification = classify_legacy_diagnosis(
-        judge_client, judge_model, diagnosis_text, categories_list, actions_list
+        judge_client,
+        judge_model,
+        diagnosis_text,
+        categories_list,
+        actions_list,
+        generated_by=list(per_model_tokens),
     )
     tool_output_text = "\n".join(str(event.get("output", "")) for event in events_list)
     claims_list = [
@@ -134,7 +141,6 @@ def legacy_prediction(
     ]
     first_alert = parse_iso(first_alert_at)
     diagnosed = parse_iso(diagnosed_at)
-    per_model_tokens = llm_stats.get("per_model_tokens") or {}
     return {
         "root_cause_category": classification.root_cause_category if classification else None,
         "runbook_ranking": runbook_ranking_from_events(events_list),

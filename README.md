@@ -307,6 +307,20 @@ and hash, environment, and metrics. `make results` renders those files into the
 blocks below, and fills a block only when its results file exists. Results come
 only from these scripts; nothing is written by hand.
 
+### Scoring and the judge
+
+Scoring is deterministic. Every metric is computed in code against the fault
+manifest that the injector writes: root-cause category, runbook, action,
+allowlist compliance and evidence citations are compared directly, and the
+evidence-first graph's structured output is scored with no model in the path.
+The one model in any scoring path is the judge (`judge_model` in
+`configs/models.yaml`). It only maps the original graph's free-text diagnosis
+onto the shared category and action vocabulary, so that the baseline and
+anchoring runs can score it; it does not rate whether a diagnosis is correct.
+A guard in `incidentpilot.eval.judge` refuses every judge call when the judge
+model also generated the text it is asked about, and the baseline and
+anchoring runs check this before they start.
+
 **Runbook index** (`make index`). Indexes the runbooks and writes
 `results/index_stats.json` with the corpus statistics.
 

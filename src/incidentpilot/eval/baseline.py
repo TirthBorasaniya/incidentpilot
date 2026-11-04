@@ -17,6 +17,7 @@ from incidentpilot.common.llm_client import LLMClient
 from incidentpilot.common.models import models_config
 from incidentpilot.common.results import write_results
 from incidentpilot.common.settings import get_settings, secret_value
+from incidentpilot.eval.judge import assert_independent_judge
 from incidentpilot.eval.legacy_scoring import legacy_prediction, pushgateway_manifest_entry
 from incidentpilot.eval.manifest import load_fault_catalog
 from incidentpilot.eval.plan import build_pushgateway_plan
@@ -124,6 +125,7 @@ def run_baseline(config_path: str = "eval/e1_baseline.yaml") -> Path:
     actions_list = load_config("allowlists.yaml")["actions"]
     allowlist_set = frozenset(actions_list)
     judge_model = models_config()["judge_model"]
+    assert_independent_judge(judge_model, [settings.groq_model])
     judge_client = LLMClient(
         secret_value(settings.groq_api_key),
         DiskCache(settings.llm_cache_dir),

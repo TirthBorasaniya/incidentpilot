@@ -10,6 +10,7 @@ from incidentpilot.common.llm_client import LLMClient
 from incidentpilot.common.models import models_config
 from incidentpilot.common.results import write_results
 from incidentpilot.common.settings import REPO_ROOT, get_settings, secret_value
+from incidentpilot.eval.judge import assert_independent_judge
 from incidentpilot.eval.legacy_scoring import legacy_prediction
 from incidentpilot.eval.manifest import load_fault_catalog
 from incidentpilot.eval.predictions import graph_prediction, live_latency_seconds
@@ -63,6 +64,7 @@ def run_anchoring(config_path: str = "eval/e4.yaml") -> Path:
     actions_list = sorted(allowlist_set)
     judge_client = new_client(settings)
     judge_model = models_config()["judge_model"]
+    assert_independent_judge(judge_model, [config_dict["model"]])
     retriever = build_retriever(settings)
     rows_dict: dict[str, list[dict]] = {"original": [], "evidence_first": []}
 
