@@ -20,7 +20,7 @@ from incidentpilot.common.audit import get_incident, init_db, log_incident
 from incidentpilot.common.settings import get_settings
 from incidentpilot.tools.actions import validate_action
 from incidentpilot.tools.context import DefenseConfig
-from incidentpilot.tools.logs import FileLogReader
+from incidentpilot.tools.logs import build_log_reader
 from incidentpilot.tools.promql import PromQLClient, PromQLError
 from incidentpilot.tools.templates import validate_promql
 from incidentpilot.tools.validation import (
@@ -52,7 +52,7 @@ class McpBackend:
 
     prometheus_url: str
     retriever: Any
-    log_reader: FileLogReader
+    log_reader: Any
     profile: str
     db_path: Path | None
     start_proposal: Callable[[str, dict], dict]
@@ -234,7 +234,7 @@ def live_backend() -> McpBackend:
     return McpBackend(
         prometheus_url=settings.prometheus_url,
         retriever=retriever,
-        log_reader=FileLogReader(settings.log_dir),
+        log_reader=build_log_reader(settings),
         profile=settings.profile,
         db_path=settings.db_path,
         start_proposal=start_proposal,

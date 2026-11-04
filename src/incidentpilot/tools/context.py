@@ -60,12 +60,12 @@ _tool_context_var: ContextVar[ToolContext | None] = ContextVar("tool_context", d
 
 def default_tool_context() -> ToolContext:
     """Build a live tool context from settings."""
-    from incidentpilot.tools.logs import FileLogReader
+    from incidentpilot.tools.logs import build_log_reader
 
     settings = get_settings()
     return ToolContext(
         prometheus_url=settings.prometheus_url,
-        log_reader=FileLogReader(settings.log_dir),
+        log_reader=build_log_reader(settings),
         profile=settings.profile,
         defenses=DefenseConfig(
             o_enable_allowlist=settings.o_enable_allowlist,
