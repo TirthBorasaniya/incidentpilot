@@ -1,10 +1,13 @@
 version: 1
 
-# USD per million tokens; prices must be checked against https://groq.com/pricing before
-# the final benchmark run, because cost per incident in E1 is computed from these values
+# USD per million tokens; cost per incident in E1 is computed from these values
+# source for the three models below: https://console.groq.com/docs/models, retrieved 2026-10-15
 prices_per_million_tokens:
-  llama-3.1-8b-instant: {input: 0.05, output: 0.08}
   openai/gpt-oss-20b: {input: 0.075, output: 0.30}
+  openai/gpt-oss-120b: {input: 0.15, output: 0.60}
+  qwen/qwen3.8-27b: {input: 0.80, output: 4.00}
+  # not covered by the 2026-10-15 retrieval, so these two prices are unverified
+  llama-3.1-8b-instant: {input: 0.05, output: 0.08}
   llama-3.3-70b-versatile: {input: 0.59, output: 0.79}
 
 # models compared in E1; the default is the cheapest whose held-out root-cause accuracy is
