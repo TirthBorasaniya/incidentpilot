@@ -1,11 +1,14 @@
-"""Retrain job: every interval, validate the newest training batch, fit a model, and
-register it as a new version. Honors the Redis pause flag."""
+"""Retrain job: validate the newest training batch, fit a model, and register it as a new
+version. In loop mode it repeats every interval and honors the Redis pause flag; in once mode,
+which the Kubernetes CronJob uses, it makes one attempt and pushes its metrics to a
+Pushgateway, because a short-lived pod cannot be scraped."""
 
+import json
 import time
 from pathlib import Path
 
 import redis
-from prometheus_client import Counter, Gauge, start_http_server
+from prometheus_client import CollectorRegistry, Counter, Gauge, push_to_gateway, start_http_server
 
 from sandbox.common.env import env_int, env_str
 from sandbox.common.jsonlog import ServiceLogger
@@ -21,6 +24,9 @@ SERVICE = "retrain-job"
 METRICS_PORT = 9103
 SEED_BATCH_NAME = "batch_0000.jsonl"
 SEED_BATCH_ROWS = 2000
+RUN_COUNTS_FILE = ".retrain_run_counts.json"
+STATUSES_LIST = ["succeeded", "failed"]
+PUSH_TIMEOUT_SECONDS = 15
 
 RUNS_TOTAL = Counter("sandbox_retrain_runs_total", "Retraining runs", ["service", "status"])
 LAST_RUN_SUCCESS = Gauge(
@@ -84,13 +90,89 @@ def run_once(training_dir: Path, registry: ModelRegistry, logger: ServiceLogger)
     return True
 
 
+def load_run_counts(path: Path) -> dict[str, int]:
+    """Read the cumulative run counts, which survive between one-shot pods on the volume."""
+    try:
+        stored = json.loads(path.read_text())
+    except (OSError, json.JSONDecodeError):
+        stored = {}
+    return {status: int(stored.get(status, 0)) for status in STATUSES_LIST}
+
+
+def run_once_and_push(
+    training_dir: Path,
+    registry: ModelRegistry,
+    logger: ServiceLogger,
+    gateway: str,
+    push=push_to_gateway,
+) -> bool:
+    """
+    Make one attempt and push its metrics to a Pushgateway.
+
+    Parameters
+    ----------
+    training_dir : Path
+        Directory of training batches; also holds the cumulative run counts.
+    registry : ModelRegistry
+        Model registry.
+    logger : ServiceLogger
+        Service logger.
+    gateway : str
+        Pushgateway address, for example `pushgateway.sandbox.svc:9091`.
+    push : Callable
+        `push_to_gateway`, injectable for tests.
+
+    Returns
+    -------
+    success : bool
+        Whether a model version was registered. The metrics are pushed either way, with the
+        run counter continuing from the previous pods' totals so it stays monotonic.
+    """
+    metrics_registry = CollectorRegistry()
+    runs = Counter(
+        "sandbox_retrain_runs_total",
+        "Retraining runs",
+        ["service", "status"],
+        registry=metrics_registry,
+    )
+    last_success = Gauge(
+        "sandbox_retrain_last_run_success",
+        "1 when the last run succeeded, 0 when it failed",
+        ["service"],
+        registry=metrics_registry,
+    )
+    last_ts = Gauge(
+        "sandbox_retrain_last_run_timestamp_seconds",
+        "Time of the last run attempt",
+        ["service"],
+        registry=metrics_registry,
+    )
+    counts_path = training_dir / RUN_COUNTS_FILE
+    counts_dict = load_run_counts(counts_path)
+    for status, count in counts_dict.items():
+        runs.labels(SERVICE, status).inc(count)
+
+    last_ts.labels(SERVICE).set(time.time())
+    success = run_once(training_dir, registry, logger)
+    status = "succeeded" if success else "failed"
+    runs.labels(SERVICE, status).inc()
+    last_success.labels(SERVICE).set(1 if success else 0)
+    counts_dict[status] += 1
+    counts_path.write_text(json.dumps(counts_dict))
+    push(gateway, job=SERVICE, registry=metrics_registry, timeout=PUSH_TIMEOUT_SECONDS)
+    return success
+
+
 def main() -> None:
-    """Run forever, one attempt per interval."""
+    """Run once and push when RETRAIN_MODE is once, otherwise forever, one attempt per interval."""
     logger = ServiceLogger(SERVICE)
     interval_seconds = env_int("RETRAIN_INTERVAL_SECONDS", 300, 10, 86400)
     training_dir = Path(env_str("TRAINING_DATA_DIR", "/data/training"))
     training_dir.mkdir(parents=True, exist_ok=True)
     registry = ModelRegistry(env_str("MODEL_REGISTRY_DIR", "/models"))
+    if env_str("RETRAIN_MODE", "loop") == "once":
+        success = run_once_and_push(training_dir, registry, logger, env_str("PUSHGATEWAY_URL"))
+        raise SystemExit(0 if success else 1)
     client = redis.Redis.from_url(env_str("REDIS_URL", "redis://redis:6379/0"), socket_timeout=5)
     start_http_server(METRICS_PORT)
     PAUSED.labels(SERVICE).set(0)
