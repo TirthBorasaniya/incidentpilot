@@ -33,6 +33,7 @@ def test_cache_key_known_value():
         {"temperature": 0.0, "max_tokens": 16},
     )
 
+    # pragma: allowlist nextline secret
     assert key == "1dece02f6401589ace676069f60459d392b924013628bef23a7d8cf3e03ef349"
 
 
