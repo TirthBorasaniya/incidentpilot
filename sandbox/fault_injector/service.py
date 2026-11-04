@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from sandbox.common.env import env_int, env_str
 from sandbox.common.jsonlog import ServiceLogger
-from sandbox.fault_injector.faults import FaultInjector
+from sandbox.fault_injector.faults import FaultBackend, FaultInjector
 
 # ============= Configuration =============
 
@@ -32,6 +32,7 @@ class InjectRequest(BaseModel):
 def build_injector() -> FaultInjector:
     """Construct the injector for the configured backend."""
     backend_name = env_str("INJECTOR_BACKEND", "compose")
+    backend: FaultBackend
     manifest_path = Path(env_str("FAULT_MANIFEST_PATH", "/faults/faults.jsonl"))
     if backend_name == "kubernetes":
         from sandbox.fault_injector.k8s_backend import KubernetesFaultBackend

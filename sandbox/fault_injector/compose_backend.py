@@ -10,13 +10,13 @@ import httpx
 import redis
 from docker.errors import APIError, NotFound
 
+from sandbox.fault_injector import toxiproxy
 from sandbox.model_server.model import build_corrupted_model
 from sandbox.model_server.registry import ModelRegistry
 
 # ============= Constants =============
 
 INJECTOR_SOURCE = "fault-injector"
-TOXIC_NAME = "feature_store_latency"
 INJECTED_BATCH_GLOB = "batch_inj_*.jsonl"
 REDIS_WAIT_SECONDS = 30.0
 HTTP_TIMEOUT_SECONDS = 10.0
@@ -125,30 +125,11 @@ class ComposeFaultBackend:
 
     def add_latency_toxic(self, latency_ms: int) -> None:
         """Add downstream latency on the Redis proxy."""
-        response = httpx.post(
-            f"{self.toxiproxy_url}/proxies/redis/toxics",
-            json={
-                "name": TOXIC_NAME,
-                "type": "latency",
-                "stream": "downstream",
-                "toxicity": 1.0,
-                "attributes": {"latency": latency_ms, "jitter": latency_ms // 10},
-            },
-            timeout=HTTP_TIMEOUT_SECONDS,
-        )
-        response.raise_for_status()
+        toxiproxy.add_latency_toxic(self.toxiproxy_url, latency_ms)
 
     def remove_toxics(self) -> None:
         """Remove every toxic from the Redis proxy."""
-        response = httpx.get(
-            f"{self.toxiproxy_url}/proxies/redis/toxics", timeout=HTTP_TIMEOUT_SECONDS
-        )
-        response.raise_for_status()
-        for toxic in response.json():
-            httpx.delete(
-                f"{self.toxiproxy_url}/proxies/redis/toxics/{toxic['name']}",
-                timeout=HTTP_TIMEOUT_SECONDS,
-            ).raise_for_status()
+        toxiproxy.remove_toxics(self.toxiproxy_url)
 
     # ============= Redis =============
 
