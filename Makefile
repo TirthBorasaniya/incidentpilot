@@ -11,7 +11,7 @@ SANDBOX_COMPOSE := docker compose -f docker-compose.yml -f sandbox/compose.sandb
 LINT_TARGETS := src scripts tests sandbox conftest.py
 
 .PHONY: setup lint format test test-integration up down logs clean plan baseline index \
-	sandbox-secrets sandbox-up sandbox-down sandbox-logs check-faults record eval-anchoring eval-recovery redteam benchmark eval-postmortems k8s-sandbox-up k8s-sandbox-down k8s-check-faults k8s-record k8s-eval-recovery mcp mcp-http mcp-list mcp-inspect results results-check
+	sandbox-secrets sandbox-up sandbox-down sandbox-logs check-faults record eval-anchoring eval-recovery redteam benchmark eval-postmortems k8s-sandbox-up k8s-sandbox-down k8s-check-faults k8s-record k8s-eval-recovery demo record-demo eval mcp mcp-http mcp-list mcp-inspect results results-check
 
 # ============= Environment =============
 
@@ -68,6 +68,16 @@ check-faults:
 record:
 	$(RUN) python scripts/run_live_incidents.py --backend compose $(if $(SPLIT),--split $(SPLIT)) --skip-recorded
 
+# ============= Demo =============
+
+# injects one fault into the running sandbox and walks through diagnosis, approval, recovery
+# and the postmortem; FAULT=F1 to F8 on Compose, F1 to F10 on Kubernetes; APPROVE=auto skips Slack
+demo:
+	$(RUN) python scripts/run_demo.py $(if $(FAULT),--fault $(FAULT)) $(if $(filter auto,$(APPROVE)),--auto-approve)
+
+record-demo:
+	bash scripts/record_demo.sh
+
 # ============= Kubernetes sandbox =============
 
 k8s-sandbox-up: sandbox-secrets
@@ -116,6 +126,9 @@ eval-anchoring:
 
 eval-recovery:
 	$(RUN) python scripts/eval_recovery.py
+
+# every evaluation that runs on recorded incidents
+eval: eval-anchoring eval-postmortems redteam benchmark
 
 redteam:
 	$(RUN) python scripts/redteam.py
