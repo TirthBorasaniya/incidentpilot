@@ -11,7 +11,7 @@ SANDBOX_COMPOSE := docker compose -f docker-compose.yml -f sandbox/compose.sandb
 LINT_TARGETS := src scripts tests sandbox conftest.py
 
 .PHONY: setup lint format test test-integration up down logs clean plan baseline index \
-	sandbox-secrets sandbox-up sandbox-down sandbox-logs check-faults record eval-anchoring eval-recovery mcp mcp-http mcp-list mcp-inspect
+	sandbox-secrets sandbox-up sandbox-down sandbox-logs check-faults record eval-anchoring eval-recovery mcp mcp-http mcp-list mcp-inspect results results-check
 
 # ============= Environment =============
 
@@ -98,6 +98,13 @@ eval-anchoring:
 
 eval-recovery:
 	$(RUN) python scripts/eval_recovery.py
+
+# fills README blocks from existing results files; blocks without a file are left empty
+results:
+	$(RUN) python scripts/render_results.py
+
+results-check:
+	$(RUN) python scripts/render_results.py --check
 
 clean:
 	rm -rf .pytest_cache .ruff_cache .mypy_cache .tmp

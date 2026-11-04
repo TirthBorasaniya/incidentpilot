@@ -5,6 +5,9 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -33,3 +36,6 @@ jobs:
 
       - name: Unit tests
         run: uv run --frozen pytest -q
+
+      - name: README results blocks
+        run: uv run --frozen python scripts/render_results.py --check
