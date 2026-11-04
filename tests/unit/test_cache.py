@@ -28,13 +28,13 @@ def test_cache_key_changes_with_every_component():
 def test_cache_key_known_value():
     """The key is a pure function of canonical JSON, so cached runs survive process restarts."""
     key = cache_key(
-        "llama-3.1-8b-instant",
+        "openai/gpt-oss-20b",
         [{"role": "user", "content": "ping"}],
         {"temperature": 0.0, "max_tokens": 16},
     )
 
     # pragma: allowlist nextline secret
-    assert key == "1dece02f6401589ace676069f60459d392b924013628bef23a7d8cf3e03ef349"
+    assert key == "df7ca5068195ace06c6b8dd46ad0b63fc31bf362c22e316426600edb078e3090"
 
 
 def test_put_then_get_round_trips(tmp_path):

@@ -78,7 +78,7 @@ def test_graph_prediction_fields():
     stats = {
         "prompt_tokens": 10,
         "completion_tokens": 5,
-        "per_model_tokens": {"llama-3.1-8b-instant": {"prompt": 10, "completion": 5}},
+        "per_model_tokens": {"openai/gpt-oss-20b": {"prompt": 10, "completion": 5}},
     }
 
     prediction = graph_prediction(state, stats, 3.0)

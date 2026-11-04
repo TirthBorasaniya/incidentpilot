@@ -20,7 +20,7 @@ class Settings(BaseSettings):
 
     # ============= LLM =============
     groq_api_key: SecretStr | None = None
-    groq_model: str = "llama-3.1-8b-instant"
+    groq_model: str = "openai/gpt-oss-20b"
     llm_cache_dir: Path = REPO_ROOT / ".cache" / "llm"
     o_llm_offline: bool = Field(
         default=False, description="Serve LLM calls only from the cache, never the network."

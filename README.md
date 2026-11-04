@@ -153,9 +153,11 @@ Each incident has a budget of 12 tool calls and 20,000 tokens. On exhaustion
 the agent escalates with the evidence gathered so far. Every LLM output is
 validated by a Pydantic model; a validation error triggers one retry that
 includes the error message, after which a deterministic fallback takes over.
-Models are configured per node in `configs/models.yaml`, and all LLM calls go
-through a client that caches responses by the SHA-256 of the model, messages
-and parameters.
+Models are configured per node in `configs/models.yaml`. The default is
+`openai/gpt-oss-20b`, the comparison set is `openai/gpt-oss-20b`,
+`openai/gpt-oss-120b` and `qwen/qwen3.8-27b`, and the evaluation judge is
+`qwen/qwen3.8-27b`. All LLM calls go through a client that caches responses by
+the SHA-256 of the model, messages and parameters.
 
 ### Retrieval
 
@@ -369,10 +371,10 @@ live run.
   not restricted.
 - The webhook rate limiter keeps its counters in process memory, so it applies
   per replica of the API.
-- The small default model (`llama-3.1-8b-instant`) occasionally emits malformed
-  tool calls or structured output. The original graph degrades gracefully, and
-  the evidence-first graph retries once and then uses a deterministic fallback,
-  so a malformed response costs quality rather than availability.
+- Small models can emit malformed tool calls or structured output. The original
+  graph degrades gracefully, and the evidence-first graph retries once and then
+  uses a deterministic fallback, so a malformed response costs quality rather
+  than availability.
 - The ground-truth labels of the Pushgateway scenarios are an author mapping,
   not the output of a fault injector.
 - Replay serves recorded Prometheus data and logs only. It cannot show how a

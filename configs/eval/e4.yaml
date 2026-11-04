@@ -4,4 +4,4 @@ version: 1
 # chosen from the alert, against the evidence-first graph, on the same held-out recordings
 backend: compose
 split: heldout
-model: llama-3.1-8b-instant
+model: openai/gpt-oss-20b

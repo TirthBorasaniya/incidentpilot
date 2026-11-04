@@ -1,34 +1,31 @@
 version: 1
 
 # USD per million tokens; cost per incident in E1 is computed from these values
-# source for the three models below: https://console.groq.com/docs/models, retrieved 2026-10-15
+# source for the prices below: https://console.groq.com/docs/models, retrieved 2026-10-15
 prices_per_million_tokens:
   openai/gpt-oss-20b: {input: 0.075, output: 0.30}
   openai/gpt-oss-120b: {input: 0.15, output: 0.60}
   qwen/qwen3.8-27b: {input: 0.80, output: 4.00}
-  # not covered by the 2026-10-15 retrieval, so these two prices are unverified
-  llama-3.1-8b-instant: {input: 0.05, output: 0.08}
-  llama-3.3-70b-versatile: {input: 0.59, output: 0.79}
 
 # models compared in E1; the default is the cheapest whose held-out root-cause accuracy is
 # within default_selection.max_accuracy_gap_points of the best
-comparison_models: [llama-3.1-8b-instant, openai/gpt-oss-20b, llama-3.3-70b-versatile]
+comparison_models: [openai/gpt-oss-20b, openai/gpt-oss-120b, qwen/qwen3.8-27b]
 default_selection:
   metric: root_cause_accuracy
   max_accuracy_gap_points: 5
 
 # model per graph node; `default` applies to nodes not listed
 nodes:
-  default: llama-3.1-8b-instant
-  summarize_evidence: llama-3.1-8b-instant
-  hypothesize: llama-3.1-8b-instant
-  test_hypotheses: llama-3.1-8b-instant
-  diagnose: llama-3.1-8b-instant
-  propose: llama-3.1-8b-instant
-  postmortem: llama-3.1-8b-instant
+  default: openai/gpt-oss-20b
+  summarize_evidence: openai/gpt-oss-20b
+  hypothesize: openai/gpt-oss-20b
+  test_hypotheses: openai/gpt-oss-20b
+  diagnose: openai/gpt-oss-20b
+  propose: openai/gpt-oss-20b
+  postmortem: openai/gpt-oss-20b
 
 # evaluation judge; never used by the agent itself
-judge_model: llama-3.3-70b-versatile
+judge_model: qwen/qwen3.8-27b
 
 max_tokens:
   summarize_evidence: 700
