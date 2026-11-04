@@ -1,0 +1,76 @@
+name: Integration
+
+# manual dispatch only: these tests need Docker Compose, a Groq key and the shared tokens, and
+# have not yet run on GitHub. The job skips cleanly when a secret is not configured.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
+      WEBHOOK_TOKEN: ${{ secrets.WEBHOOK_TOKEN }}
+      ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+      EXECUTOR_TOKEN: ${{ secrets.EXECUTOR_TOKEN }}
+      MODEL_SERVER_ADMIN_TOKEN: ${{ secrets.MODEL_SERVER_ADMIN_TOKEN }}
+      INJECTOR_TOKEN: ${{ secrets.INJECTOR_TOKEN }}
+      # the names only, never values
+      SECRET_NAMES: GROQ_API_KEY GRAFANA_ADMIN_PASSWORD WEBHOOK_TOKEN ADMIN_TOKEN EXECUTOR_TOKEN MODEL_SERVER_ADMIN_TOKEN INJECTOR_TOKEN  # pragma: allowlist secret
+    steps:
+      - uses: actions/checkout@v4
+
+      # only the names of missing secrets are printed, never a value
+      - name: Check configuration
+        id: config
+        run: |
+          missing=""
+          for name in $SECRET_NAMES; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping: these secrets are not set:$missing"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install uv
+        if: steps.config.outputs.configured == 'true'
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.0"
+
+      - name: Install Python and dependencies
+        if: steps.config.outputs.configured == 'true'
+        run: |
+          uv python install 3.11
+          uv sync --frozen
+
+      - name: Write the environment file
+        if: steps.config.outputs.configured == 'true'
+        run: |
+          for name in $SECRET_NAMES; do printf '%s=%s\n' "$name" "${!name}"; done > .env
+          printf 'RETRAIN_INTERVAL_SECONDS=60\n' >> .env
+          chmod 600 .env
+
+      - name: Start the sandbox
+        if: steps.config.outputs.configured == 'true'
+        run: make sandbox-up
+
+      - name: Index the runbooks
+        if: steps.config.outputs.configured == 'true'
+        run: QDRANT_URL=http://localhost:6333 make index
+
+      - name: Integration tests
+        if: steps.config.outputs.configured == 'true'
+        run: make test-integration
+
+      - name: Stop the sandbox
+        if: always() && steps.config.outputs.configured == 'true'
+        run: make sandbox-down
