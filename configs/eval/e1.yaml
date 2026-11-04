@@ -1,0 +1,12 @@
+version: 1
+
+# incident benchmark on replay: every model of `comparison_models` in models.yaml runs the
+# evidence-first graph on the same recordings of the split, per backend
+split: heldout
+backends: [compose]
+# deployment profile (allowlist set) used for each backend
+profiles:
+  compose: sandbox
+  kubernetes: kubernetes
+# the default model is chosen from this backend's results by the rule in models.yaml
+selection_backend: compose
