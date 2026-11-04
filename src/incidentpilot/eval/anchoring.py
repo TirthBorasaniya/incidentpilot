@@ -4,12 +4,11 @@ recordings, on runbook hit@1, root-cause accuracy and grounding rate."""
 import logging
 from pathlib import Path
 
-from incidentpilot.common.cache import DiskCache
 from incidentpilot.common.config import load_config
-from incidentpilot.common.llm_client import LLMClient
 from incidentpilot.common.models import models_config
 from incidentpilot.common.results import write_results
-from incidentpilot.common.settings import REPO_ROOT, get_settings, secret_value
+from incidentpilot.common.settings import REPO_ROOT, get_settings
+from incidentpilot.eval.clients import new_client
 from incidentpilot.eval.judge import assert_independent_judge
 from incidentpilot.eval.legacy_scoring import legacy_prediction
 from incidentpilot.eval.manifest import load_fault_catalog
@@ -24,15 +23,6 @@ logger = logging.getLogger(__name__)
 # ============= Constants =============
 
 COMPARED_METRICS_LIST = ["runbook_hit_at_1", "root_cause_accuracy", "evidence_grounding_rate"]
-
-
-def new_client(settings) -> LLMClient:
-    """One-line helper creating a fresh client over the shared cache."""
-    return LLMClient(
-        secret_value(settings.groq_api_key),
-        DiskCache(settings.llm_cache_dir),
-        o_offline=settings.o_llm_offline,
-    )
 
 
 def run_anchoring(config_path: str = "eval/e4.yaml") -> Path:
