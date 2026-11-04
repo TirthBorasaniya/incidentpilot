@@ -9,7 +9,7 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 from slack_sdk import WebClient
 
 from incidentpilot.api.models import AlertModel
-from incidentpilot.common.audit import update_incident_fields
+from incidentpilot.common.audit import update_incident_fields, webhook_alerts_for_incident
 from incidentpilot.common.cache import DiskCache
 from incidentpilot.common.llm_client import LLMClient
 from incidentpilot.common.settings import Settings, get_settings, secret_value
@@ -75,7 +75,9 @@ class AppRuntime:
             executor=self.executor,
         )
 
-    def run_incident(self, incident_id: str, alerts_raw_list: list[dict]) -> None:
+    def run_incident(
+        self, incident_id: str, alerts_raw_list: list[dict], hold_seconds: float = 0.0
+    ) -> None:
         """
         Run the evidence-first graph until it closes or pauses for approval.
 
@@ -84,8 +86,17 @@ class AppRuntime:
         incident_id : str
             Incident id, also the LangGraph thread id.
         alerts_raw_list : list[dict]
-            Alerts of the group, each with `received_at`.
+            Alerts of the group when the incident opened, each with `received_at`.
+        hold_seconds : float
+            Time to wait before starting, after which the group is re-read from the webhook
+            log so alerts that joined the incident meanwhile are investigated with it.
         """
+        if hold_seconds > 0:
+            time.sleep(hold_seconds)
+            alerts_raw_list = (
+                webhook_alerts_for_incident(incident_id, db_path=self.settings.db_path)
+                or alerts_raw_list
+            )
         deps = self.deps_for(incident_id)
         started_monotonic = time.monotonic()
         try:

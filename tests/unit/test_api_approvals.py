@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from incidentpilot.common import status
 from incidentpilot.common.audit import get_incident, init_db, log_incident, update_incident_fields
 from incidentpilot.graph.approvals import ApprovalError, ApprovalService
+from incidentpilot.graph.correlation import load_topology
 from tests.unit.graph_harness import raw_alert
 
 pytestmark = pytest.mark.unit
@@ -37,7 +38,9 @@ def api(tmp_path, monkeypatch):
         monkeypatch.setattr(
             runtime,
             "run_incident",
-            lambda incident_id, alerts: runtime.started_list.append((incident_id, alerts)),
+            lambda incident_id, alerts, hold: runtime.started_list.append(
+                (incident_id, alerts, hold)
+            ),
         )
         yield client, runtime
 
@@ -70,8 +73,9 @@ def test_webhook_records_the_payload_and_dispatches_all_alerts(api):
     assert response.status_code == 202
     incident_id = response.json()["incident_id"]
     assert get_incident(incident_id)["services"] == ["model-server", "redis"]
-    dispatched_id, dispatched_alerts = runtime.started_list[0]
+    dispatched_id, dispatched_alerts, hold = runtime.started_list[0]
     assert dispatched_id == incident_id and len(dispatched_alerts) == 2
+    assert hold == load_topology().dispatch_hold_seconds
     assert all("received_at" in alert for alert in dispatched_alerts)
 
 

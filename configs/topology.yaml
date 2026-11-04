@@ -1,0 +1,20 @@
+version: 1
+
+# alerts arriving within this many seconds of an open incident's first alert, for a service
+# within max_hops of the incident's services, join that incident instead of opening a new one
+group_window_seconds: 120
+max_hops: 2
+# the receiver waits this long before running the agent on a new incident, so related alerts
+# that arrive in separate webhook calls are part of the group the agent investigates
+dispatch_hold_seconds: 20
+
+# dependency relationships between services; hop distance ignores direction because a fault
+# propagates both ways (a dead dependency breaks its callers, a flooded caller starves it).
+# drift-monitor and traffic-gen are deliberately unconnected: their alerts are advisory and
+# unrelated to the serving path, so they must open their own incidents
+edges:
+  - {from: model-server, to: redis, kind: reads_features_from}
+  - {from: model-server, to: toxiproxy, kind: reads_features_through}
+  - {from: toxiproxy, to: redis, kind: proxies}
+  - {from: feature-worker, to: redis, kind: writes_features_to}
+  - {from: retrain-job, to: model-server, kind: writes_the_model_registry_read_by}

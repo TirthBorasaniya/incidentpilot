@@ -383,6 +383,38 @@ def list_webhooks(start_iso: str, end_iso: str, db_path: str | Path | None = Non
     return [_decode_row(row) for row in rows]
 
 
+def webhook_alerts_for_incident(incident_id: str, db_path: str | Path | None = None) -> list[dict]:
+    """
+    Firing alerts of every webhook attached to an incident, deduplicated by fingerprint.
+
+    Parameters
+    ----------
+    incident_id : str
+        Incident the webhooks were attached to.
+    db_path : str | Path | None
+        Database path; settings when None.
+
+    Returns
+    -------
+    alerts_list : list[dict]
+        Alert dicts with `received_at` set to the arrival time of their webhook, in arrival
+        order.
+    """
+    with closing(_connect(db_path)) as connection:
+        rows = connection.execute(
+            "SELECT * FROM webhook_log WHERE incident_id = ? ORDER BY id", (incident_id,)
+        ).fetchall()
+    alerts_list: list[dict] = []
+    seen_set: set[str] = set()
+    for row in rows:
+        for alert in _decode_row(row)["payload"].get("alerts", []):
+            if alert.get("status") != "firing" or alert.get("fingerprint") in seen_set:
+                continue
+            seen_set.add(alert.get("fingerprint"))
+            alerts_list.append({**alert, "received_at": row["received_at"]})
+    return alerts_list
+
+
 # ============= Audit log =============
 
 
