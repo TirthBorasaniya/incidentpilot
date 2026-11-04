@@ -30,7 +30,7 @@ def test_committed_plan_matches_the_generator():
     assert committed == build_incident_plan()
 
 
-def test_plan_sizes_follow_spec():
+def test_plan_sizes_match_the_configured_counts():
     """Compose 32 dev and 80 held-out, Kubernetes 40 held-out across F1 to F10."""
     counts = Counter(
         (item["backend"], item["split"]) for item in build_incident_plan()["incidents"]
