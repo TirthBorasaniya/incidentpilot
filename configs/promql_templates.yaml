@@ -208,3 +208,13 @@ evidence:
   settle_seconds: 10
   log_window_minutes: 15
   log_lines_per_service: 15
+
+# peaks over the whole incident for the postmortem; $WINDOW is replaced by the incident length
+# in seconds and the query is evaluated at the end of the incident
+impact:
+  latency_p99_peak:
+    description: peak p99 request latency in seconds
+    expr: max(max_over_time((histogram_quantile(0.99, sum by (service, le) (rate(sandbox_request_latency_seconds_bucket[1m]))))[$WINDOWs:15s]))
+  error_ratio_peak:
+    description: peak share of failed requests
+    expr: max(max_over_time((sum by (service) (rate(sandbox_requests_total{status="error"}[1m])) / sum by (service) (rate(sandbox_requests_total[1m])))[$WINDOWs:15s]))
