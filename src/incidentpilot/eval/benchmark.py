@@ -13,9 +13,11 @@ from incidentpilot.common.models import models_config
 from incidentpilot.common.results import write_results
 from incidentpilot.common.settings import REPO_ROOT, get_settings
 from incidentpilot.eval.clients import new_client
+from incidentpilot.eval.grouping import aggregate_grouping, score_grouping
 from incidentpilot.eval.predictions import graph_prediction
 from incidentpilot.eval.replay_runner import run_evidence_first
 from incidentpilot.eval.scoring import aggregate_by_fault, aggregate_rows, score_incident
+from incidentpilot.graph.correlation import load_topology
 from incidentpilot.graph.runtime import build_retriever
 from incidentpilot.replay.backend import list_recordings, replay_prometheus
 
@@ -226,6 +228,7 @@ def run_benchmark(config_path: str = "eval/e1.yaml") -> Path:
     allowlist_set = frozenset(load_config("allowlists.yaml")["actions"])
     recordings_dir = REPO_ROOT / load_config("replay.yaml")["recordings_dir"]
     retriever = build_retriever(settings)
+    topology = load_topology()
 
     backends_dict: dict[str, dict] = {}
     skipped_dict: dict[str, str] = {}
@@ -248,6 +251,12 @@ def run_benchmark(config_path: str = "eval/e1.yaml") -> Path:
                 )
             logger.info("benchmarked %s", recording.entry.incident_id)
         backends_dict[backend] = summarize_backend(backend_rows, models_list)
+        backends_dict[backend]["grouping"] = aggregate_grouping(
+            [
+                score_grouping(recording.entry, recording.webhooks_list, topology)
+                for recording in recordings_list
+            ]
+        )
         rows_list.extend(backend_rows)
 
     if not backends_dict:
