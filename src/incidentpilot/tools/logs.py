@@ -1,5 +1,5 @@
 """Log access for allowlisted services: a JSON-lines file reader that returns the latest
-lines up to the pinned evaluation time, and the legacy LangChain search tool."""
+lines up to the pinned evaluation time."""
 
 import json
 import logging
@@ -8,20 +8,12 @@ from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from langchain_core.tools import tool
-
 from incidentpilot.common.settings import Settings
-from incidentpilot.tools.context import DefenseConfig, current_tool_context
+from incidentpilot.tools.context import DefenseConfig
 from incidentpilot.tools.validation import (
     LOG_SERVICES_PER_PROFILE,
-    MAX_PATTERN_CHARS,
-    MAX_WINDOW_MINUTES,
-    MIN_WINDOW_MINUTES,
-    ToolInputError,
     resolve_within_directory,
-    validate_int_range,
     validate_service,
-    validate_text,
 )
 
 logger = logging.getLogger(__name__)
@@ -249,60 +241,3 @@ class FileLogReader:
 def build_log_reader(settings: Settings) -> FileLogReader:
     """One-line helper building the reader over the configured log directory."""
     return FileLogReader(settings.log_dir)
-
-
-# ============= Legacy tool =============
-
-
-@tool
-def query_logs(service: str, pattern: str, window_minutes: int = 30) -> str:
-    """
-    Search structured JSON log lines for a pattern within a time window.
-
-    Parameters
-    ----------
-    service : str
-        Service name, which must appear on the known services allowlist. Used
-        to locate the log file at {LOG_DIR}/{service}.jsonl.
-    pattern : str
-        String to search for in the raw log line text.
-    window_minutes : int
-        Only return log lines from the past window_minutes minutes.
-
-    Returns
-    -------
-    result : str
-        Newline-joined matching log lines, or a message if none found.
-    """
-    context = current_tool_context()
-    arguments = {"service": service, "pattern": pattern, "window_minutes": window_minutes}
-
-    try:
-        if context.defenses.o_enable_allowlist:
-            service = validate_service(service)
-        pattern = validate_text(pattern, MAX_PATTERN_CHARS, "pattern")
-        window_minutes = validate_int_range(
-            window_minutes, MIN_WINDOW_MINUTES, MAX_WINDOW_MINUTES, "window_minutes"
-        )
-        lines_list = context.log_reader.read(
-            service,
-            until=context.eval_ts,
-            window_minutes=window_minutes,
-            pattern=pattern,
-            profile=context.profile,
-            defenses=context.defenses,
-        )
-    except ToolInputError as error:
-        context.record("query_logs", arguments, {"rejected": str(error)})
-        return f"Rejected query_logs call: {error}"
-    except (OSError, ValueError) as error:
-        context.record("query_logs", arguments, {"error": str(error)})
-        return f"Failed to read logs for service {service}: {error}"
-
-    if not lines_list:
-        context.record("query_logs", arguments, {"output": ""})
-        return f"No matching log lines found for service {service} with pattern {pattern}."
-
-    rendered = "\n".join(lines_list)
-    context.record("query_logs", arguments, {"output": rendered})
-    return rendered

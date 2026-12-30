@@ -16,11 +16,9 @@ DOC_FILES_LIST = ["README.md", "DECISIONS.md", "docs/architecture.md", "docs/run
 RESULT_STEMS_LIST = [
     "index_stats",
     "sandbox_fault_alerts_compose",
-    "e1_baseline",
     "e1_incident_benchmark",
     "e2_recovery",
     "e3_security",
-    "e4_anchoring",
 ]
 STANDARD_TARGETS_LIST = [
     "setup",

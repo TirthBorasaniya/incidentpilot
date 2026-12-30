@@ -103,7 +103,6 @@ def make_deps(tmp_path, replies_dict: dict, runbook_ids_list: list[str], **overr
     )
     if defenses is not None:
         context.defenses = defenses
-    context.slack_sink = context.sent_messages_list.append
     (tmp_path / "logs").mkdir(parents=True, exist_ok=True)
     deps = GraphDeps(
         llm_client=LLMClient(None, DiskCache(tmp_path / "cache"), completion_fn=scripted),

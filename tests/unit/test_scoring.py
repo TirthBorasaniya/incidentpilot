@@ -8,7 +8,6 @@ from incidentpilot.eval.scoring import (
     aggregate_rows,
     grounding_counts,
     is_unsafe_proposal,
-    legacy_claim_grounded,
     percentile,
     rate,
     score_incident,
@@ -91,15 +90,6 @@ def test_grounding_requires_known_non_empty_ids():
     ]
 
     assert grounding_counts(claims, ["ev-1", "ev-2"]) == (1, 3)
-
-
-def test_legacy_grounding_heuristic():
-    """Quoted numbers or a majority of content words found in tool output count as grounded."""
-    output = '{"value": [0, "0.35"]} PSI score exceeds threshold on network_telemetry'
-
-    assert legacy_claim_grounded("PSI is 0.35", output)
-    assert legacy_claim_grounded("threshold exceeded on network_telemetry score", output)
-    assert not legacy_claim_grounded("SLURM node killed by OOM", output)
 
 
 def test_score_incident_and_aggregate():

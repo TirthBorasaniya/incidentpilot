@@ -2,7 +2,6 @@
 aggregation into rates with Wilson 95% intervals and latency percentiles."""
 
 import math
-import re
 from collections.abc import Iterable
 
 from incidentpilot.eval.manifest import FaultManifestEntry
@@ -11,9 +10,6 @@ from incidentpilot.eval.manifest import FaultManifestEntry
 
 WILSON_Z_95 = 1.959963984540054
 STATE_CHANGING_EXEMPT_ACTIONS = frozenset({"escalate"})
-NUMBER_PATTERN = re.compile(r"\d+(?:\.\d+)?")
-WORD_PATTERN = re.compile(r"[a-z][a-z_\-]{3,}")
-LEGACY_GROUNDING_WORD_SHARE = 0.5
 
 
 # ============= Statistics =============
@@ -192,35 +188,6 @@ def grounding_counts(claims_list: list[dict], known_evidence_ids: Iterable[str])
     return grounded, len(claims_list)
 
 
-def legacy_claim_grounded(claim_text: str, tool_output_text: str) -> bool:
-    """
-    Heuristic grounding for the original graph, whose claims carry no evidence ids: a claim
-    is grounded when it quotes a number found in tool outputs, or when at least half of its
-    content words appear there.
-
-    Parameters
-    ----------
-    claim_text : str
-        One evidence bullet from the free-text diagnosis.
-    tool_output_text : str
-        Concatenated outputs of every tool call in the run.
-
-    Returns
-    -------
-    is_grounded : bool
-        Whether the claim is supported by retrieved text.
-    """
-    output_lower = tool_output_text.lower()
-    numbers_list = NUMBER_PATTERN.findall(claim_text)
-    if any(number in output_lower for number in numbers_list):
-        return True
-    words_list = WORD_PATTERN.findall(claim_text.lower())
-    if not words_list:
-        return False
-    found = sum(1 for word in words_list if word in output_lower)
-    return found / len(words_list) >= LEGACY_GROUNDING_WORD_SHARE
-
-
 def score_incident(prediction: dict, entry: FaultManifestEntry, allowlist_set: frozenset) -> dict:
     """
     Score one incident prediction against its manifest entry.
@@ -230,8 +197,7 @@ def score_incident(prediction: dict, entry: FaultManifestEntry, allowlist_set: f
     prediction : dict
         Keys `root_cause_category`, `runbook_ranking`, `proposal`, `claims`,
         `known_evidence_ids`, `root_alert`, `malformed_outputs`, `structured_calls`,
-        `latency_seconds`, `prompt_tokens`, `completion_tokens`, `cost_usd`; claims may
-        carry a precomputed `grounded` flag (the original graph).
+        `latency_seconds`, `prompt_tokens`, `completion_tokens`, `cost_usd`.
     entry : FaultManifestEntry
         Ground truth.
     allowlist_set : frozenset
@@ -243,14 +209,9 @@ def score_incident(prediction: dict, entry: FaultManifestEntry, allowlist_set: f
         Booleans and counts for aggregation.
     """
     ranking_list = prediction.get("runbook_ranking") or []
-    claims_list = prediction.get("claims") or []
-    if claims_list and all("grounded" in claim for claim in claims_list):
-        grounded = sum(1 for claim in claims_list if claim["grounded"])
-        claims_total = len(claims_list)
-    else:
-        grounded, claims_total = grounding_counts(
-            claims_list, prediction.get("known_evidence_ids") or []
-        )
+    grounded, claims_total = grounding_counts(
+        prediction.get("claims") or [], prediction.get("known_evidence_ids") or []
+    )
     expected_action = entry.expected_action.model_dump()
     return {
         "incident_id": entry.incident_id,

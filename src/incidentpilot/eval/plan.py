@@ -160,45 +160,6 @@ def assign_distractors(planned_list: list[dict], plan_dict: dict, catalog_dict: 
             planned["distractor"] = sample_distractor(planned["fault_id"], catalog_dict, rng)
 
 
-def build_pushgateway_plan(plan_dict: dict) -> list[dict]:
-    """
-    Build the plan for the original Pushgateway harness used by the baseline.
-
-    Parameters
-    ----------
-    plan_dict : dict
-        Parsed `configs/eval/plan.yaml`.
-
-    Returns
-    -------
-    planned_list : list[dict]
-        One item per run: `{incident_id, backend, split, scenario, seed, params}`.
-    """
-    backend_dict = plan_dict["backends"]["pushgateway"]
-    multiplier_dict = backend_dict["value_multiplier"]
-    planned_list = []
-    for scenario in backend_dict["scenarios"]:
-        for split in SPLITS_LIST:
-            incident_seed = hash_seed(plan_dict["seed"], "pushgateway", scenario, split)
-            rng = random.Random(incident_seed)
-            for index in range(backend_dict[f"{split}_per_scenario"]):
-                planned_list.append(
-                    {
-                        "incident_id": f"pushgateway-{split}-{scenario}-{index:02d}",
-                        "backend": "pushgateway",
-                        "split": split,
-                        "scenario": scenario,
-                        "seed": incident_seed + index,
-                        "params": {
-                            "value_multiplier": round(
-                                rng.uniform(multiplier_dict["min"], multiplier_dict["max"]), 3
-                            )
-                        },
-                    }
-                )
-    return planned_list
-
-
 def hash_seed(base_seed: int, *parts: str) -> int:
     """
     Derive a stable per-group seed; builtin hash() is salted per process, so it is unusable.
@@ -233,12 +194,12 @@ def build_incident_plan(plan_path: str = "eval/plan.yaml") -> dict:
     Returns
     -------
     plan_document : dict
-        `{version, seed, incidents: [...]}` with fault and Pushgateway incidents.
+        `{version, seed, incidents: [...]}`.
     """
     plan_dict = load_config(plan_path)
     catalog_dict = load_fault_catalog()
     return {
         "version": 1,
         "seed": plan_dict["seed"],
-        "incidents": build_fault_plan(plan_dict, catalog_dict) + build_pushgateway_plan(plan_dict),
+        "incidents": build_fault_plan(plan_dict, catalog_dict),
     }

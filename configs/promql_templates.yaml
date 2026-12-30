@@ -170,7 +170,7 @@ alerts:
     templates: [drift_monitor_age, redis_up]
     log_services: [drift-monitor]
 
-# Pushgateway profile alerts (baseline only)
+# Pushgateway profile alerts
 pushgateway_alerts:
   ServingLatencyHigh: {templates: [legacy_latency], log_services: [model-server]}
   ServingErrorRateHigh: {templates: [legacy_error_rate], log_services: [model-server]}

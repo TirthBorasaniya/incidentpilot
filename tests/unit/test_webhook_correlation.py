@@ -51,13 +51,9 @@ def client(db_path):
     """The receiver route over a recording runtime; background tasks run after each call."""
     dispatched_list: list[dict] = []
     runtime = SimpleNamespace(
-        settings=SimpleNamespace(graph_mode="evidence_first"),
         run_incident=lambda incident_id, alerts, hold: dispatched_list.append(
             {"incident_id": incident_id, "alerts": alerts, "hold": hold}
-        ),
-        run_legacy=lambda incident_id, alert: dispatched_list.append(
-            {"incident_id": incident_id, "legacy_alert": alert.labels["alertname"]}
-        ),
+        )
     )
     app = FastAPI()
     app.add_api_route("/webhook/alert", receive_alert, methods=["POST"], status_code=202)
@@ -150,11 +146,3 @@ def test_resolved_alerts_open_nothing(client):
 
     assert body == {"status": "ignored", "incident_ids": []}
     assert client.dispatched_list == [] and list_incidents() == []
-
-
-def test_legacy_mode_runs_the_original_graph_on_the_first_alert(client):
-    """The baseline profile still dispatches the original graph with a single alert."""
-    client.app.state.runtime.settings.graph_mode = "legacy"
-    post(client, ("ServingErrorRateHigh", "model-server"), ("ServiceDown", "redis"))
-
-    assert client.dispatched_list[0]["legacy_alert"] == "ServingErrorRateHigh"

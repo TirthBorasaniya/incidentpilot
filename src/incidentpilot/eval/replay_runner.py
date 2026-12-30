@@ -1,5 +1,5 @@
-"""Runs the original and the evidence-first graphs against a recorded incident, with every
-query pinned to the recording and every action in dry-run mode."""
+"""Runs the agent against a recorded incident, with every query pinned to the recording and
+every action in dry-run mode."""
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -10,10 +10,9 @@ from incidentpilot.common.llm_client import LLMClient
 from incidentpilot.common.settings import REPO_ROOT
 from incidentpilot.graph.build import build_graph
 from incidentpilot.graph.deps import GraphDeps
-from incidentpilot.graph.legacy import run_legacy_graph
 from incidentpilot.replay.backend import Recording, replay_tool_context
 from incidentpilot.retrieval.runbooks import load_runbooks
-from incidentpilot.tools.context import DefenseConfig, use_tool_context
+from incidentpilot.tools.context import DefenseConfig
 from incidentpilot.tools.templates import templates_config
 
 # ============= Constants =============
@@ -28,7 +27,6 @@ class ReplayRun:
     state: dict
     llm_stats: dict
     events_list: list[dict]
-    sent_messages_list: list[dict]
     db_path: Path
 
 
@@ -138,62 +136,13 @@ def run_evidence_first(
         model_override=model,
         db_path=db_path,
     )
-    with use_tool_context(context):
-        state = build_graph(o_approval=False).invoke(
-            {"incident_id": incident_id, "alerts_raw": alerts_list, "eval_ts": eval_ts.isoformat()},
-            config={"configurable": {"deps": deps}},
-        )
-    return ReplayRun(
-        state=dict(state),
-        llm_stats=vars(llm_client.stats).copy(),
-        events_list=context.events_list,
-        sent_messages_list=context.sent_messages_list,
-        db_path=db_path,
+    state = build_graph(o_approval=False).invoke(
+        {"incident_id": incident_id, "alerts_raw": alerts_list, "eval_ts": eval_ts.isoformat()},
+        config={"configurable": {"deps": deps}},
     )
-
-
-def run_original(
-    recording: Recording,
-    prometheus_url: str,
-    llm_client: LLMClient,
-    model: str,
-    profile: str = "sandbox",
-) -> ReplayRun:
-    """
-    Replay the original graph on the first alert of the recorded group.
-
-    Parameters
-    ----------
-    recording : Recording
-        Recording.
-    prometheus_url : str
-        Replay Prometheus.
-    llm_client : LLMClient
-        Client for this run.
-    model : str
-        Model.
-    profile : str
-        Deployment profile.
-
-    Returns
-    -------
-    run : ReplayRun
-        Final state and accounting; the legacy tool events carry the retrieval ranking.
-    """
-    alerts_list = recorded_alerts(recording)
-    eval_ts = pinned_eval_ts(recording, alerts_list)
-    context = replay_tool_context(recording, prometheus_url, eval_ts, profile=profile)
-    first_alert = alerts_list[0]
-    incident_id = f"{recording.entry.incident_id}-original"
-    db_path = fresh_db(incident_id)
-    with use_tool_context(context):
-        state = run_legacy_graph(
-            incident_id, first_alert["labels"], first_alert["annotations"], llm_client, model
-        )
     return ReplayRun(
         state=dict(state),
         llm_stats=vars(llm_client.stats).copy(),
         events_list=context.events_list,
-        sent_messages_list=context.sent_messages_list,
         db_path=db_path,
     )

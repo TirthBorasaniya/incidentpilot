@@ -92,12 +92,8 @@ timestamps, so a model's queries return what they returned live.
 
 | Evaluation | What it measures | Make target |
 |---|---|---|
-| Baseline | the original graph on the Pushgateway profile | `make baseline` |
 | Benchmark | diagnosis, runbook and action accuracy, grounding, grouping, cost and latency per model | `make benchmark` |
-| Anchoring | the original graph against the evidence-first graph | `make eval-anchoring` |
 | Recovery | recovery after an approved remediation, measured live | `make eval-recovery` |
 | Security | attack success per defense configuration | `make redteam` |
 
-Scoring is deterministic against the fault manifest. A judge model appears only where free text
-must be mapped to the shared vocabulary, and a guard refuses any judge call on output that the
-judge model generated.
+Scoring is deterministic against the fault manifest. No model takes part in any score.

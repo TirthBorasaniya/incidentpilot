@@ -11,6 +11,8 @@ from incidentpilot.common.settings import get_settings
 
 # ============= Constants =============
 
+# diagnosis, recommended_action, runbooks_used and tool_calls_log hold the runs of the first
+# agent; nothing writes them any more, and the stored runs stay readable
 SCHEMA_SQL_LIST = [
     """
     CREATE TABLE IF NOT EXISTS incidents (
@@ -235,44 +237,6 @@ def update_incident_fields(
             f"UPDATE incidents SET {assignments} WHERE id = ?", (*values_list, incident_id)
         )
         connection.commit()
-
-
-def update_incident(
-    incident_id: str,
-    diagnosis: str,
-    recommended_action: str,
-    runbooks_used_list: list,
-    tool_calls_list: list,
-    db_path: str | Path | None = None,
-) -> None:
-    """
-    Record the original graph's diagnosis and evidence and mark the incident diagnosed.
-
-    Parameters
-    ----------
-    incident_id : str
-        Unique identifier for the incident being updated.
-    diagnosis : str
-        Root cause diagnosis text produced by the agent.
-    recommended_action : str
-        Recommended remediation action produced by the agent.
-    runbooks_used_list : list
-        Titles of runbooks consulted during diagnosis.
-    tool_calls_list : list
-        Tool calls made during the run, `{tool, arguments, output | error | rejected}`.
-    db_path : str | Path | None
-        Database path; settings when None.
-    """
-    update_incident_fields(
-        incident_id,
-        db_path=db_path,
-        diagnosis=diagnosis,
-        recommended_action=recommended_action,
-        runbooks_used=runbooks_used_list,
-        tool_calls_log=tool_calls_list,
-        status="diagnosed",
-        diagnosed_at=utc_now_iso(),
-    )
 
 
 def get_incident(incident_id: str, db_path: str | Path | None = None) -> dict | None:

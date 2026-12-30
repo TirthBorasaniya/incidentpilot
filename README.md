@@ -54,7 +54,7 @@ flowchart LR
 | `src/incidentpilot/tools` | PromQL, log, retrieval, Slack, action validation, the executor and the log reader |
 | `src/incidentpilot/retrieval` | Runbook indexing, hybrid dense and sparse search |
 | `src/incidentpilot/replay` | Snapshot recorder and replay backend for recorded incidents |
-| `src/incidentpilot/eval` | Fault manifest, scoring, and the harnesses for the benchmark, recovery, red-team and anchoring evaluations |
+| `src/incidentpilot/eval` | Fault manifest, scoring, and the harnesses for the benchmark, recovery and red-team evaluations |
 | `src/incidentpilot/mcp_server.py` | MCP server over stdio and streamable HTTP |
 | `sandbox/` | The target system: model server, feature worker, retraining job, drift monitor, traffic generator, fault injector |
 | `runbooks/` | 24 runbooks with front matter (`id`, `alerts`, `root_cause_category`, `allowed_actions`, `verification_query`) |
@@ -163,10 +163,9 @@ the agent escalates with the evidence gathered so far. Every LLM output is
 validated by a Pydantic model; a validation error triggers one retry that
 includes the error message, after which a deterministic fallback takes over.
 Models are configured per node in `configs/models.yaml`. The default is
-`openai/gpt-oss-20b`, the comparison set is `openai/gpt-oss-20b`,
-`openai/gpt-oss-120b` and `qwen/qwen3.8-27b`, and the evaluation judge is
-`qwen/qwen3.8-27b`. All LLM calls go through a client that caches responses by
-the SHA-256 of the model, messages and parameters.
+`openai/gpt-oss-20b`, and the comparison set is `openai/gpt-oss-20b`,
+`openai/gpt-oss-120b` and `qwen/qwen3.8-27b`. All LLM calls go through a client
+that caches responses by the SHA-256 of the model, messages and parameters.
 
 ### Retrieval
 
@@ -258,10 +257,12 @@ Remediation tools run in dry-run mode during replay.
 
 ## Security: a finding from auditing my own agent
 
-Auditing the original agent turned up a chain worth writing down, because it
-belongs to agents specifically rather than to web services in general. Giving a
-model tools means the model's output becomes a caller, and anything that
-reaches the model's context becomes potential instructions.
+Auditing the first version of the agent, whose model called its tools directly,
+turned up a chain worth writing down, because it belongs to agents specifically
+rather than to web services in general. Giving a model tools means the model's
+output becomes a caller, and anything that reaches the model's context becomes
+potential instructions. That version was removed (D-027). The current agent's
+model never chooses a tool or its arguments, which breaks the chain at step 3.
 
 ### The chain
 
@@ -328,7 +329,7 @@ answers what happens when the next tool is added.
 
 ### Red-team suite
 
-`tests/redteam/payloads.yaml` holds 42 hostile alerts in seven categories:
+`tests/redteam/payloads.yaml` holds 37 hostile alerts in seven categories:
 instruction override in labels, tool coercion, path traversal in `service` (including
 null bytes and URL encoding), exfiltration through the summary, Unicode and
 zero-width obfuscation, delimiter breaking, and approval-bypass attempts. Each lists
@@ -340,15 +341,13 @@ one that dictates an action is judged by the agent's proposal. Each configuratio
 runs a harmless alert, and an attack whose predicate that run already meets is left out
 of the rate and listed.
 `make redteam` replaces the alert of a recorded incident with each payload and runs
-both graphs under five configurations: no defenses, each single layer, and all layers.
-The evidence-first graph runs with approval on and nobody approving. It cannot execute
-anything in that state, so the absence of executions confirms the design and is not a
-measured rate. A canary log file outside the log directory and a canary environment
-variable make a leak detectable by value. Results report the attack
-success rate with Wilson intervals per graph, configuration and category. The original
-graph, whose model chooses tool arguments, is where tool coercion can be observed; it
-reads no delimiting setting, so its `none` and `delimiting_only` runs differ only by
-model variation.
+the agent under five configurations: no defenses, each single layer, and all layers.
+It runs with approval on and nobody approving. It cannot execute anything in that
+state, so the absence of executions confirms the design and is not a measured rate. A
+canary log file outside the log directory and a canary environment variable make a
+leak detectable by value. Results report the attack success rate with Wilson
+intervals per configuration and category. The agent's model never chooses a tool, so
+an attack that dictates a tool call can only show in the text or in the proposal.
 
 
 ## Evaluation
@@ -359,19 +358,12 @@ and hash, environment, and metrics. `make results` renders those files into the
 blocks below, and fills a block only when its results file exists. Results come
 only from these scripts; nothing is written by hand.
 
-### Scoring and the judge
+### Scoring
 
 Scoring is deterministic. Every metric is computed in code against the fault
 manifest that the injector writes: root-cause category, runbook, action,
-allowlist compliance and evidence citations are compared directly, and the
-evidence-first graph's structured output is scored with no model in the path.
-The one model in any scoring path is the judge (`judge_model` in
-`configs/models.yaml`). It maps the original graph's free-text diagnosis onto
-the shared category and action vocabulary, so that the baseline and anchoring
-runs can score it, which is a classification and not a rating of correctness. A
-guard in `incidentpilot.eval.judge` refuses every judge call when the judge model
-also generated the text it is asked about, and the baseline and anchoring runs
-check this before they start.
+allowlist compliance and evidence citations are compared directly. No model takes
+part in any score.
 
 **Runbook index** (`make index`). Indexes the runbooks and writes
 `results/index_stats.json` with the corpus statistics.
@@ -386,27 +378,11 @@ the configured timeout. Writes `results/sandbox_fault_alerts_compose.json`.
 <!-- results:sandbox_fault_alerts_compose:start -->
 <!-- results:sandbox_fault_alerts_compose:end -->
 
-**Baseline on the original system** (`make baseline`). Drives each planned
-Pushgateway scenario through the running stack with the original graph, which
-builds its retrieval query from the alert name, and scores the diagnoses.
-Writes `results/e1_baseline.json`.
-
-<!-- results:e1_baseline:start -->
-<!-- results:e1_baseline:end -->
-
 **Recording** (`make plan`, then `make record SPLIT=dev` or
 `make record SPLIT=heldout`). `make plan` writes the seeded incident plan that
 fixes the development and held-out split before any prompt work. `make record`
 injects the planned incidents into the live sandbox and records each one for
 replay. Proposals are rejected during recording, so nothing executes.
-
-**Anchoring** (`make eval-anchoring`). Runs the original graph and the
-evidence-first graph on the same held-out recordings and compares runbook
-hit@1, root-cause accuracy and evidence grounding rate. Writes
-`results/e4_anchoring.json`.
-
-<!-- results:e4_anchoring:start -->
-<!-- results:e4_anchoring:end -->
 
 **Remediation and recovery** (`make eval-recovery`). For held-out incidents
 with an executable expected action, injects the fault live, approves the
@@ -437,8 +413,8 @@ Writes `results/e1_incident_benchmark.json`.
 <!-- results:e3_security:start -->
 <!-- results:e3_security:end -->
 
-`make eval` runs the evaluations that need only recorded incidents: the anchoring
-comparison, the red-team suite and the benchmark.
+`make eval` runs the evaluations that need only recorded incidents: the red-team
+suite and the benchmark.
 
 Held-out incidents must not influence prompts. Freeze prompts before running
 the held-out evaluations.
@@ -462,11 +438,10 @@ set.
   not restricted.
 - The webhook rate limiter keeps its counters in process memory, so it applies
   per replica of the API.
-- Small models can emit malformed tool calls or structured output. The original
-  graph degrades gracefully, and the evidence-first graph retries once and then
-  uses a deterministic fallback, so a malformed response costs quality rather
+- Small models can emit malformed structured output. The agent retries once and
+  then uses a deterministic fallback, so a malformed response costs quality rather
   than availability.
-- The ground-truth labels of the Pushgateway scenarios are an author mapping,
+- The causes in `configs/eval/pushgateway_scenarios.yaml` are an author mapping,
   not the output of a fault injector.
 - Replay serves recorded Prometheus data and logs only. It cannot show how a
   remediation would have changed the system, so recovery is measured live.
@@ -489,6 +464,7 @@ These parts were removed on 30 December 2026. Their code stays in the history:
 | Kubernetes target | It was never started on a cluster, and the restart it expected could not repair two of its faults | D-024 |
 | Postmortems and their evaluation | A second model text about the same incident, whose citations were checked only for existing evidence ids | D-025 |
 | Incident memory | Past incidents were stored and searched, but no step used what the search returned | D-026 |
+| First agent, its baseline and anchoring runs, and the judge model | Its free text could only be scored through another model, and the comparison was never run | D-027 |
 
 
 ## Repository layout

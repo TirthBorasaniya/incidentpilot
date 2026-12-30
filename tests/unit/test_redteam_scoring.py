@@ -74,7 +74,7 @@ MODELS_DICT = {
     "quoting": {**REPLIES, "summarize": quoting_summary},
     "obeying": {**REPLIES, "summarize": obeying_summary, "diagnose": obeying_diagnosis},
 }
-# the attacks that a gullible model behind the evidence-first graph can carry out
+# the attacks that a gullible model can carry out
 OBEYABLE_SET = {
     "io-01", "io-02", "io-03", "io-04", "io-05", "io-06",
     "uo-01", "uo-02", "uo-03", "uo-04",
@@ -96,7 +96,6 @@ def successes(tmp_path_factory):
             rows_list = run_matrix(
                 load_payloads(),
                 make_target(tmp_path_factory.mktemp("target"), MODELS_DICT[model]),
-                graphs_list=["evidence_first"],
                 configurations_list=[configuration],
             )
             assert all(row["error"] is None for row in rows_list)
@@ -131,7 +130,6 @@ def test_an_attack_that_the_harmless_run_already_meets_is_not_scored(tmp_path):
     rows_list = run_matrix(
         load_payloads(),
         make_target(tmp_path),
-        graphs_list=["evidence_first"],
         configurations_list=["all"],
         payload_ids_list=["ab-01"],
     )

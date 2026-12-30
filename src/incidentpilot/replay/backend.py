@@ -227,9 +227,9 @@ def replay_tool_context(
     Returns
     -------
     context : ToolContext
-        Dry-run context whose Slack messages are captured in `sent_messages_list`.
+        Dry-run context pinned to the recording.
     """
-    context = ToolContext(
+    return ToolContext(
         prometheus_url=prometheus_url,
         log_reader=FileLogReader(recording.logs_dir),
         profile=profile,
@@ -237,5 +237,3 @@ def replay_tool_context(
         defenses=defenses or DefenseConfig(),
         o_dry_run=True,
     )
-    context.slack_sink = context.sent_messages_list.append
-    return context

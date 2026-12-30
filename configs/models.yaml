@@ -23,9 +23,6 @@ nodes:
   diagnose: openai/gpt-oss-20b
   propose: openai/gpt-oss-20b
 
-# evaluation judge; never used by the agent itself, and refused when it generated the text
-judge_model: qwen/qwen3.8-27b
-
 max_tokens:
   summarize_evidence: 700
   hypothesize: 600

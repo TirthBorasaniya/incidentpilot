@@ -1,8 +1,7 @@
 version: 1
 
-# ground truth for the original Pushgateway harness, used only by the baseline run (make baseline).
-# labels map each scenario to the closest category, runbook, and allowlisted action;
-# they are the author's mapping of the scenario logs and should be reviewed
+# cause, runbook and action of each Pushgateway scenario of scripts/simulate_incident.py; no
+# injector produced them, they are the author's mapping of the scenario logs
 scenarios:
   serving_latency_spike:
     expected_alerts: [ServingLatencyHigh]

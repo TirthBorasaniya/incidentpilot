@@ -19,7 +19,6 @@ from incidentpilot.common.audit import (
 )
 from incidentpilot.common.status import APPROVAL_TTL
 from incidentpilot.graph.deps import GraphDeps
-from incidentpilot.tools.context import use_tool_context
 
 logger = logging.getLogger(__name__)
 
@@ -71,12 +70,11 @@ class ApprovalService:
         and a crash during the action could then lose the approval that led to it.
         """
         deps = self.deps_factory(incident_id)
-        with use_tool_context(deps.tool_context):
-            final_state = self.graph.invoke(
-                graph_input,
-                config={"configurable": {"thread_id": incident_id, "deps": deps}},
-                durability="sync",
-            )
+        final_state = self.graph.invoke(
+            graph_input,
+            config={"configurable": {"thread_id": incident_id, "deps": deps}},
+            durability="sync",
+        )
         return dict(final_state)
 
     # ============= Decisions =============

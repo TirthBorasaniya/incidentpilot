@@ -1,5 +1,5 @@
-"""The original Pushgateway harness: synthetic metrics and hand-written log lines for eight
-scenarios. Kept as the deterministic CI mode and as the baseline profile for E1."""
+"""The Pushgateway profile: synthetic metrics and hand-written log lines for eight scenarios,
+a deterministic mode that needs no sandbox."""
 
 import json
 import os

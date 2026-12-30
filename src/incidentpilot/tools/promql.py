@@ -1,21 +1,9 @@
-"""PromQL access: an HTTP client pinned to an evaluation timestamp, and the legacy
-LangChain tool used by the original graph."""
+"""PromQL access: an HTTP client pinned to an evaluation timestamp."""
 
 import json
 from datetime import datetime, timedelta
 
 import httpx
-from langchain_core.tools import tool
-
-from incidentpilot.tools.context import current_tool_context
-from incidentpilot.tools.validation import (
-    MAX_PROMQL_CHARS,
-    MAX_WINDOW_MINUTES,
-    MIN_WINDOW_MINUTES,
-    ToolInputError,
-    validate_int_range,
-    validate_text,
-)
 
 # ============= Constants =============
 
@@ -114,48 +102,3 @@ class PromQLClient:
             },
         )
         return data["result"]
-
-
-# ============= Legacy tool =============
-
-
-@tool
-def query_prometheus(promql: str, lookback_minutes: int = 30) -> str:
-    """
-    Execute a PromQL instant query against Prometheus.
-
-    Parameters
-    ----------
-    promql : str
-        Valid PromQL expression to evaluate.
-    lookback_minutes : int
-        How many minutes back to set the query time range. Used for
-        range queries only. For instant queries, evaluates at now.
-
-    Returns
-    -------
-    result : str
-        JSON-serialized list of metric result dicts, or an error message.
-    """
-    context = current_tool_context()
-
-    try:
-        promql = validate_text(promql, MAX_PROMQL_CHARS, "promql")
-        lookback_minutes = validate_int_range(
-            lookback_minutes, MIN_WINDOW_MINUTES, MAX_WINDOW_MINUTES, "lookback_minutes"
-        )
-    except ToolInputError as error:
-        context.record("query_prometheus", {"promql": promql}, {"rejected": str(error)})
-        return f"Rejected query_prometheus call: {error}"
-
-    try:
-        result_list = PromQLClient(context.prometheus_url, context.prometheus_http).instant(
-            promql, context.now()
-        )
-    except PromQLError as error:
-        context.record("query_prometheus", {"promql": promql}, {"error": str(error)})
-        return f"Prometheus query failed: {error}"
-
-    rendered = json.dumps(result_list, indent=2)
-    context.record("query_prometheus", {"promql": promql}, {"output": rendered})
-    return rendered

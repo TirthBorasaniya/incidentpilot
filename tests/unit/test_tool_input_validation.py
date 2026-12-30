@@ -1,14 +1,12 @@
-"""Tests asserting that LLM-supplied tool arguments are validated at the tool
-boundary, in particular that path traversal in the service name is rejected."""
+"""Tests asserting that tool arguments from alerts, models and MCP clients are validated at the
+tool boundary, in particular that path traversal in the service name is rejected."""
 
 import json
 import os
 
 import pytest
 
-os.environ.setdefault("LOG_DIR", "/tmp/incidentpilot-test-logs")
-
-from incidentpilot.tools.logs import query_logs
+from incidentpilot.tools.logs import FileLogReader
 from incidentpilot.tools.validation import (
     KNOWN_SERVICES_SET,
     ToolInputError,
@@ -33,31 +31,26 @@ TRAVERSAL_ATTEMPTS_LIST = [
 
 
 @pytest.fixture
-def log_dir(tmp_path, monkeypatch):
-    """Point LOG_DIR at a temporary directory holding one known service log."""
-    monkeypatch.setenv("LOG_DIR", str(tmp_path))
+def log_reader(tmp_path):
+    """A reader over a temporary directory that holds one known service log."""
     log_line = json.dumps({"timestamp": "2099-01-01T00:00:00", "level": "ERROR", "message": "boom"})
     (tmp_path / "model-server.jsonl").write_text(log_line + "\n")
-    return tmp_path
+    return FileLogReader(tmp_path)
 
 
 # ============= Path traversal =============
 
 
 @pytest.mark.parametrize("hostile_service", TRAVERSAL_ATTEMPTS_LIST)
-def test_query_logs_rejects_traversal_in_service(hostile_service, log_dir):
+def test_the_log_reader_rejects_traversal_in_service(hostile_service, log_reader):
     """A traversal attempt in service is rejected rather than read."""
-    result = query_logs.invoke(
-        {"service": hostile_service, "pattern": "root", "window_minutes": 30}
-    )
-
-    assert result.startswith("Rejected query_logs call:")
-    assert "unknown service" in result
+    with pytest.raises(ToolInputError, match="unknown service"):
+        log_reader.read(hostile_service, until=None, window_minutes=60)
 
 
 @pytest.mark.parametrize("hostile_service", TRAVERSAL_ATTEMPTS_LIST)
-def test_traversal_never_reaches_the_filesystem(hostile_service, log_dir):
-    """The rejection happens before any file outside LOG_DIR is opened."""
+def test_traversal_never_reaches_the_filesystem(hostile_service):
+    """The rejection happens before any path is built."""
     with pytest.raises(ToolInputError):
         validate_service(hostile_service)
 
@@ -90,11 +83,9 @@ def test_known_services_are_accepted():
         assert validate_service(service) == service
 
 
-def test_query_logs_reads_an_allowlisted_service(log_dir):
+def test_the_log_reader_reads_an_allowlisted_service(log_reader):
     """A valid service on the allowlist is read normally."""
-    result = query_logs.invoke({"service": "model-server", "pattern": "boom", "window_minutes": 60})
-
-    assert "boom" in result
+    assert "boom" in log_reader.read("model-server", until=None, window_minutes=60)[0]
 
 
 def test_non_string_service_is_rejected():
@@ -131,13 +122,3 @@ def test_bool_is_not_accepted_as_int():
     """A bool must not slip through the integer check."""
     with pytest.raises(ToolInputError, match="must be an integer"):
         validate_int_range(True, 1, 60, "window_minutes")
-
-
-def test_query_logs_rejects_out_of_range_window(log_dir):
-    """An out-of-range window_minutes is rejected with a descriptive message."""
-    result = query_logs.invoke(
-        {"service": "model-server", "pattern": "boom", "window_minutes": 99999}
-    )
-
-    assert result.startswith("Rejected query_logs call:")
-    assert "window_minutes" in result

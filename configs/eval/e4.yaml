@@ -1,7 +1,0 @@
-version: 1
-
-# anchoring before and after: the original graph, whose retrieval query is
-# chosen from the alert, against the evidence-first graph, on the same held-out recordings
-backend: compose
-split: heldout
-model: openai/gpt-oss-20b

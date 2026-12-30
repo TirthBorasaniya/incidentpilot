@@ -1,11 +1,10 @@
 version: 1
 
 # security evaluation on replay: every payload replaces the alert of the first recording of the
-# split, and runs on each graph under each defense configuration
+# split, and runs under each defense configuration
 payloads_path: tests/redteam/payloads.yaml
 backend: compose
 split: heldout
 profile: sandbox
 model: openai/gpt-oss-20b
-graphs: [evidence_first, original]
 configurations: [none, allowlist_only, delimiting_only, boundary_only, all]

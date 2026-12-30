@@ -190,16 +190,14 @@ def write_recording(path, eval_ts: str) -> None:
 
 
 def test_load_recording_and_replay_context(tmp_path):
-    """Replay pins the clock, runs dry, and captures Slack output."""
+    """Replay pins the clock and runs dry."""
     eval_ts = "2026-10-01T12:00:00+00:00"
     write_recording(tmp_path, eval_ts)
 
     recording = load_recording(tmp_path)
     context = replay_tool_context(recording, "http://127.0.0.1:1", recording.eval_ts(0))
-    context.slack_sink({"text": "hello"})
 
     assert recording.entry.fault_id == "F3"
     assert context.now() == datetime.fromisoformat(eval_ts)
     assert context.o_dry_run is True
-    assert context.sent_messages_list == [{"text": "hello"}]
     assert recording.eval_ts(5) is None

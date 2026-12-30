@@ -10,8 +10,8 @@ COMPOSE := docker compose
 SANDBOX_COMPOSE := docker compose -f docker-compose.yml -f sandbox/compose.sandbox.yml --profile sandbox
 LINT_TARGETS := src scripts tests sandbox conftest.py
 
-.PHONY: setup lint format test test-integration up down logs clean plan baseline index \
-	sandbox-secrets sandbox-up sandbox-down sandbox-logs check-faults record eval-anchoring eval-recovery redteam benchmark demo record-demo eval mcp mcp-http mcp-list mcp-inspect results results-check
+.PHONY: setup lint format test test-integration up down logs clean plan index \
+	sandbox-secrets sandbox-up sandbox-down sandbox-logs check-faults record eval-recovery redteam benchmark demo record-demo eval mcp mcp-http mcp-list mcp-inspect results results-check
 
 # ============= Environment =============
 
@@ -100,17 +100,11 @@ plan:
 index:
 	$(RUN) python scripts/index_runbooks.py
 
-baseline:
-	$(RUN) python scripts/run_baseline.py
-
-eval-anchoring:
-	$(RUN) python scripts/eval_anchoring.py
-
 eval-recovery:
 	$(RUN) python scripts/eval_recovery.py
 
 # every evaluation that runs on recorded incidents
-eval: eval-anchoring redteam benchmark
+eval: redteam benchmark
 
 redteam:
 	$(RUN) python scripts/redteam.py

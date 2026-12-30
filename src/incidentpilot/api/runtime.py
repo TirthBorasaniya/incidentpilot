@@ -8,18 +8,14 @@ import time
 from langgraph.checkpoint.sqlite import SqliteSaver
 from slack_sdk import WebClient
 
-from incidentpilot.api.models import AlertModel
 from incidentpilot.common.audit import update_incident_fields, webhook_alerts_for_incident
 from incidentpilot.common.cache import DiskCache
-from incidentpilot.common.llm_client import LLMClient
 from incidentpilot.common.settings import Settings, get_settings, secret_value
-from incidentpilot.common.tracing import LangfuseCallbackAdapter, Tracer
+from incidentpilot.common.tracing import Tracer
 from incidentpilot.graph.approvals import ApprovalService
 from incidentpilot.graph.build import build_graph
 from incidentpilot.graph.deps import GraphDeps
-from incidentpilot.graph.legacy import run_legacy_graph
 from incidentpilot.graph.runtime import build_live_deps
-from incidentpilot.tools.context import default_tool_context, use_tool_context
 from incidentpilot.tools.executor_client import ExecutorClient
 from incidentpilot.tools.slack import SlackNotifier
 
@@ -100,11 +96,10 @@ class AppRuntime:
         deps = self.deps_for(incident_id)
         started_monotonic = time.monotonic()
         try:
-            with use_tool_context(deps.tool_context):
-                self.graph.invoke(
-                    {"incident_id": incident_id, "alerts_raw": alerts_raw_list},
-                    config={"configurable": {"thread_id": incident_id, "deps": deps}},
-                )
+            self.graph.invoke(
+                {"incident_id": incident_id, "alerts_raw": alerts_raw_list},
+                config={"configurable": {"thread_id": incident_id, "deps": deps}},
+            )
         # a background task has no caller to propagate to, so record the failure on the incident
         except Exception as error:  # noqa: BLE001
             logger.exception("agent run failed", extra={"incident_id": incident_id})
@@ -117,50 +112,5 @@ class AppRuntime:
             metrics_json={
                 "duration_seconds": time.monotonic() - started_monotonic,
                 "llm_stats": vars(deps.llm_client.stats).copy(),
-            },
-        )
-
-    def run_legacy(self, incident_id: str, alert: AlertModel) -> None:
-        """
-        Run the original graph for one alert (baseline profile).
-
-        Parameters
-        ----------
-        incident_id : str
-            Incident id.
-        alert : AlertModel
-            First alert of the payload.
-        """
-        trace = self.tracer.trace("incident-legacy", incident_id)
-        llm_client = LLMClient(
-            secret_value(self.settings.groq_api_key),
-            self.llm_cache,
-            o_offline=self.settings.o_llm_offline,
-        )
-        started_monotonic = time.monotonic()
-        try:
-            with use_tool_context(default_tool_context()):
-                final_state = run_legacy_graph(
-                    incident_id,
-                    alert.labels,
-                    alert.annotations,
-                    llm_client,
-                    self.settings.groq_model,
-                    callbacks_list=[LangfuseCallbackAdapter(trace)],
-                )
-        # a background task has no caller to propagate to, so record the failure on the incident
-        except Exception as error:  # noqa: BLE001
-            logger.exception("agent run failed", extra={"incident_id": incident_id})
-            update_incident_fields(incident_id, status="failed", metrics_json={"error": str(error)})
-            return
-        finally:
-            self.tracer.flush()
-        update_incident_fields(
-            incident_id,
-            metrics_json={
-                "model": self.settings.groq_model,
-                "duration_seconds": time.monotonic() - started_monotonic,
-                "malformed_count": final_state.get("malformed_count", 0),
-                "llm_stats": vars(llm_client.stats).copy(),
             },
         )

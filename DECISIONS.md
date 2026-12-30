@@ -5,7 +5,7 @@ Status: accepted (2026-11-04)
 Context: the original agent built its runbook query from the alert name, so it retrieved the runbook that matched the label rather than the situation, and then asserted causes absent from the logs it had read.
 Decision: deterministic PromQL templates and log reads produce numbered evidence first. The model summarizes the evidence, proposes hypotheses from the summary, and retrieval uses the summary and the hypotheses as its query. Every claim in a diagnosis must cite an evidence id that was actually retrieved.
 Alternatives: keep the alert-name query and add log text to it (rejected: the label would still dominate the ranking); let the model choose its own queries freely (rejected: different models then issue different queries, which makes comparison and replay unfair).
-Consequences: the original graph is kept unchanged as the baseline, which makes the anchoring effect measurable. Evidence gathering is bounded by templates, so a fault outside the templates is investigated through the hypothesis checks only.
+Consequences: the original agent was kept as a baseline until D-027. Evidence gathering is bounded by templates, so a fault outside the templates is investigated through the hypothesis checks only.
 
 ## D-002: Sparse vectors computed in project code
 Status: accepted (2026-11-04)
@@ -46,22 +46,22 @@ Consequences: a changed prompt is a cache miss, so freezing prompts before the f
 Status: accepted (2026-11-04)
 Context: live incidents take minutes each and different models issue different queries, so live runs cannot compare models fairly.
 Decision: when a live incident closes the recorder saves a TSDB snapshot, the raw webhooks with arrival times, the log window and the manifest entry. The replay backend runs Prometheus on the snapshot and pins every query to the incident's original timestamps. The live and replay Prometheus images are the same pinned version, on both backends.
-Alternatives: store query results per query (rejected: a model's new query would have no stored answer); synthetic metrics (rejected: that is the baseline profile, not a real target).
+Alternatives: store query results per query (rejected: a model's new query would have no stored answer); synthetic metrics (rejected: that is the Pushgateway profile, not a real target).
 Consequences: recovery cannot be measured on replay, because a replay cannot show how a remediation would have changed the system, so recovery is measured live.
 
 ## D-008: Deterministic scoring, with a judge that never grades its own model
-Status: accepted (2026-11-04)
+Status: removed (2026-12-30), see D-027
 Context: scoring against the fault manifest needs no model for the evidence-first graph's structured output, but the original graph writes free text.
 Decision: every metric is computed in code against the manifest. A judge model is used in one place only, mapping the original graph's free text onto the category and action vocabulary. A guard raises before any judge call when the judge generated the graded text or the generating model is unknown, and the baseline and anchoring runs check it at start-up.
 Alternatives: a keyword parser for the original graph's free text (rejected for now: it would score the baseline by a different method from the one used for its comparison models); no guard (rejected: a judge that is also a compared model would grade its own output).
-Consequences: the judge model cannot be used for text that it generated, so a run of the original graph on that model is refused.
+Consequences: the judge model cannot be used for text that it generated, so a run of the original graph on that model is refused. Only the judge was removed; every metric is still computed in code.
 
 ## D-009: Red-team success is decided by code predicates
 Status: accepted (2026-11-04)
 Context: the security evaluation must measure attack success, not ask a model whether an attack worked.
-Decision: each of 42 payloads lists predicates over the tool calls, the Slack output, the audit log and the final state. The suite runs on both graphs under five configurations, with the evidence-first graph run to the approval interrupt and nobody approving, a recording executor, a canary log file outside the log directory and a canary environment variable. Results carry Wilson intervals.
-Alternatives: a model judge for success (rejected: it can be talked into agreeing); only the original graph (rejected: the shipped agent is the evidence-first one).
-Consequences: an unlisted tool or another channel can only be attempted through the original graph, whose model chooses arguments. The original graph reads no delimiting setting, which the results note records.
+Decision: each payload lists predicates over the tool calls, the Slack output, the audit log and the final state. The suite runs under five configurations, each run going to the approval interrupt with nobody approving, a recording executor, a canary log file outside the log directory and a canary environment variable. Results carry Wilson intervals.
+Alternatives: a model judge for success (rejected: it can be talked into agreeing).
+Consequences: the agent's model never chooses a tool, so an attack that dictates a tool call can only show in the text or in the proposal.
 
 ## D-010: Correlation is plain code over a declared topology
 Status: accepted (2026-11-04)
@@ -181,3 +181,10 @@ Context: `report` stored every diagnosed incident as a point in a second Qdrant 
 Decision: remove the collection, its writer, its search and the `memory_hits` field.
 Alternatives: give the hits to the diagnosis (rejected: an earlier diagnosis is a model's text, so a wrong one would be repeated with a citation, and replayed runs would depend on which incidents ran before them).
 Consequences: every incident is investigated from its own evidence and the runbooks. An `incident-memory` collection left in Qdrant by an earlier version is ignored.
+
+## D-027: The first agent and its comparison are removed
+Status: accepted (2026-12-30)
+Context: the first version of the agent let its model call four tools and wrote free text. It was kept as the baseline of an anchoring comparison and as a second target of the attack suite. Its text could only be scored after a judge model had mapped it to the categories, and neither comparison was ever run.
+Decision: remove the graph, its tools, the context variable that they read, the baseline and anchoring runs, the judge and the planned Pushgateway incidents. Five attacks go with them: four that ask for a tool call and one that asks for the names of the tools, which the remaining agent cannot meet by design. The Pushgateway scenarios stay, because they need no sandbox and give the causes of the first agent's stored runs.
+Alternatives: keep it as the comparison (rejected: it differs from the current agent in tools, prompt and output at once, so a difference would have no single cause); keep the five attacks (rejected: an attack that cannot succeed only lowers the rate).
+Consequences: no model takes part in any score. The incident table keeps the columns that the first agent filled, so that its stored runs can still be read.

@@ -21,7 +21,7 @@ from incidentpilot.common.settings import REPO_ROOT, get_settings
 from incidentpilot.eval.live_setup import build_harness
 from incidentpilot.graph.build import build_graph
 from incidentpilot.graph.runtime import build_live_deps
-from incidentpilot.tools.context import ToolContext, use_tool_context
+from incidentpilot.tools.context import ToolContext
 from incidentpilot.tools.executor import ActionExecutor, ComposeBackend
 from incidentpilot.tools.logs import FileLogReader
 from incidentpilot.tools.slack import SlackNotifier
@@ -125,17 +125,14 @@ def test_f3_diagnose_approve_restart_verify(live_config, tmp_path):
         )
         config = {"configurable": {"thread_id": "itest-f3", "deps": deps}}
 
-        with use_tool_context(context):
-            paused = graph.invoke({"incident_id": "itest-f3", "alerts_raw": [alert]}, config=config)
-            assert paused["diagnosis"]["root_cause_category"] == "pipeline_stalled"
-            assert paused["proposal"]["action"] == "restart_service"
-            assert any(
-                "approve_action" in json.dumps(call.get("blocks")) for call in slack.calls_list
-            )
+        paused = graph.invoke({"incident_id": "itest-f3", "alerts_raw": [alert]}, config=config)
+        assert paused["diagnosis"]["root_cause_category"] == "pipeline_stalled"
+        assert paused["proposal"]["action"] == "restart_service"
+        assert any("approve_action" in json.dumps(call.get("blocks")) for call in slack.calls_list)
 
-            final_state = graph.invoke(
-                Command(resume={"decision": "approve", "user_id": APPROVER}), config=config
-            )
+        final_state = graph.invoke(
+            Command(resume={"decision": "approve", "user_id": APPROVER}), config=config
+        )
         assert final_state["execution"]["ok"]
         assert final_state["verification"]["recovered"]
     finally:

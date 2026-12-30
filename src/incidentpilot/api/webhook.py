@@ -103,12 +103,9 @@ async def receive_alert(
     open_list = open_incidents(
         list_incidents(since_iso=window_start), status_module.CLOSED_STATUSES
     )
-    legacy_mode = runtime.settings.graph_mode == "legacy"
     groups_list = plan_incidents(
         open_list,
-        [item.model_dump(mode="json") for item in firing_list]
-        if not legacy_mode
-        else [firing_list[0].model_dump(mode="json")],
+        [item.model_dump(mode="json") for item in firing_list],
         received_dt,
         topology,
     )
@@ -136,13 +133,10 @@ async def receive_alert(
                 for item in group.alerts_list
             ],
         )
-        if legacy_mode:
-            background_tasks.add_task(runtime.run_legacy, incident_id, firing_list[0])
-        else:
-            alerts_raw_list = [{**item, "received_at": received_at} for item in group.alerts_list]
-            background_tasks.add_task(
-                runtime.run_incident, incident_id, alerts_raw_list, topology.dispatch_hold_seconds
-            )
+        alerts_raw_list = [{**item, "received_at": received_at} for item in group.alerts_list]
+        background_tasks.add_task(
+            runtime.run_incident, incident_id, alerts_raw_list, topology.dispatch_hold_seconds
+        )
 
     return JSONResponse(
         status_code=202,
