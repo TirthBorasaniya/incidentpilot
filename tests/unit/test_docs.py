@@ -135,6 +135,21 @@ def test_decisions_follow_the_template_in_order():
             assert re.search(rf"^{label}: \S", body, re.MULTILINE), f"{decision_id} lacks {label}"
 
 
+# ============= Compose =============
+
+
+def test_the_agent_container_gets_no_token_that_could_break_the_sandbox():
+    """The container reads all of .env, so the tokens of the injector and the model server are
+    blanked for it, in both compose files."""
+    for name in ("docker-compose.yml", "sandbox/compose.sandbox.yml"):
+        agent = yaml.safe_load((REPO_ROOT / name).read_text())["services"]["incidentpilot"]
+        blanked = {"INJECTOR_TOKEN": "", "MODEL_SERVER_ADMIN_TOKEN": ""}
+        if "env_file" in agent:
+            assert blanked.items() <= agent["environment"].items()
+        else:
+            assert not blanked.keys() & agent["environment"].keys()
+
+
 # ============= Workflows =============
 
 

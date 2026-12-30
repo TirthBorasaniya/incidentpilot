@@ -74,6 +74,10 @@ services:
       - "127.0.0.1:8000:8000"
     env_file:
       - .env
+    # these win over .env: the agent has no use for them and must not be able to inject a fault
+    environment:
+      INJECTOR_TOKEN: ""
+      MODEL_SERVER_ADMIN_TOKEN: ""
     depends_on:
       - prometheus
       - alertmanager
