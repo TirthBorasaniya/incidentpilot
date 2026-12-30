@@ -199,6 +199,13 @@ Consequences: a run can be read from one SQLite file, and the tokens and time of
 ## D-029: The run inspector matches text and names no culprit
 Status: accepted (2026-12-30)
 Context: reports of the first agent quote metric values although the metric queries had failed, and the values do occur earlier, in the alert or in the runbook. A list of steps does not show that, and the citation check of the current agent tests only that an evidence id exists.
-Decision: `inspector` splits an answer into statements and looks up each one in the steps before it. Texts match when they share a number, an id, or four words in a row. The page names the kind of source, not a verdict, lists results that no statement uses, and explains a number as a sum only when its parts are in the same message and in earlier steps. The package uses the standard library only.
+Decision: `inspector` splits an answer into statements and looks up each one in the steps before it. Texts match when they share a number, an id, a date or a time (D-030), or four words in a row. The page names the kind of source, not a verdict, lists results that no statement uses, and explains a number as a sum only when its parts are in the same message and in earlier steps. The package uses the standard library only.
 Alternatives: ask a model where a statement comes from (rejected: its answer would need the same check); let the page name the step that went wrong (rejected: nothing here could verify such a hint, and a wrong one misleads); a general trace viewer (rejected: Langfuse, Phoenix and Inspect are good at that).
-Consequences: a correct statement can carry a label. Counts, reworded statements and dates in another form have no source by this rule, so the page says that a label is no error. Whether the labels help has to be tested with readers.
+Consequences: a correct statement can carry a label. Counts and reworded statements have no source by this rule, so the page says that a label is no error. Whether the labels help has to be tested with readers.
+
+## D-030: Dates and times are compared by their parts
+Status: accepted (2026-12-30)
+Context: agents write "May 17, 2024" and "5:00 PM" where the tool returned `2024-05-17` and `17:00:00`. Compared as text, the two forms share nothing, and in runs with travel dates most labels "in no earlier step" came from that.
+Decision: a date is a day and a year, a time is a minute on a 24 hour clock and its seconds. Each part has one key for all forms. A day or a minute identifies a passage; a year or the seconds alone do not. "May 17" is therefore found in `2024-05-17`, and of "May 17, 2023" only the year is reported.
+Alternatives: a date library (rejected: the package uses the standard library only, and such parsers also read plain numbers as dates); one key for the whole date (rejected: the short form would need a second rule); guessing the order in 05/06/2024 (rejected: it differs between countries).
+Consequences: a day that the agent worked out, such as the day after a booking, is still in no earlier step, as with any computed value. Times are not converted between time zones.

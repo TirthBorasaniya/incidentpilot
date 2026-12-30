@@ -112,6 +112,57 @@ def test_similar_values_stay_apart(written, other):
     assert keys(written) != keys(other)
 
 
+@pytest.mark.parametrize(
+    ("said", "had"),
+    [
+        ("on May 17, 2024", '"date": "2024-05-17"'),
+        ("on May 17th", '"date": "2024-05-17"'),
+        ("on 17 May 2024", "Sept. 3, may 17, 2024"),
+        ("on the 3rd of September", "2024-09-03T06:02:56"),
+        ("at 5:00 PM", '"departure": "17:00:00"'),
+        ("at 5pm", '"departure": "17:00:00"'),
+        ("at 05:00 p.m. EST", "17:00"),
+        ("at 12 AM", "00:00:00"),
+        ("at 12:30 PM", "12:30:00+1"),
+        ("at 6:02 AM", "2024-05-02T06:02:56"),
+        ("at 06:02:56", "2024-05-02T06:02:56.120+00:00"),
+        ("on May 27 and 28, 2024", "2024-05-27, 2024-05-28"),
+        ("on May 20-21", "2024-05-20, 2024-05-21"),
+    ],
+)
+def test_a_date_or_a_time_is_found_in_another_form(said, had):
+    """The words for a day or an hour do not matter, and a shorter form is enough."""
+    finding = find_sources(f"It leaves {said}.", [Step(1, OBSERVED, "search", had)])
+
+    assert places(finding) == {OBSERVED: 1}
+    assert finding.missing == ()
+
+
+@pytest.mark.parametrize(
+    ("said", "had", "missing"),
+    [
+        ("on May 18, 2024", "2024-05-17", ("May 18",)),
+        ("on May 17, 2023", "2024-05-17", ("2023",)),
+        ("on June 5", "2024-05-06", ("June 5",)),
+        ("at 5:00 AM", "17:00:00", ("5:00 AM",)),
+        ("at 06:02:57", "06:02:56", ("57",)),
+        # the seconds and the offset of a time stamp are no source for a number or an hour
+        ("with 56 bags at 00:00", "2024-05-02T06:02:56+00:00", ("56", "00:00")),
+        ("from 10.0.0.5 in May 2023", "10.0.0.6 on 2024-05-10", ("10.0.0.5", "2023")),
+        ("on May 27 and 29", "2024-05-27, 2024-05-28", ("29",)),
+        # a count is no second day, and neither is an hour
+        ("on May 27 and 3 bags may follow", "2024-05-27, 3 bags", ()),
+        ("on May 7 - 9 AM", "2024-05-07 09:00:00", ()),
+        ("when the other 2 may follow", "2 bags", ()),
+    ],
+)
+def test_another_day_or_hour_is_still_reported(said, had, missing):
+    """Only the part that differs is in no earlier step."""
+    finding = find_sources(f"It leaves {said}.", [Step(1, OBSERVED, "search", had)])
+
+    assert finding.missing == missing
+
+
 def test_a_result_must_share_a_value_or_four_words():
     """Three common words, or a small number, connect nothing."""
     steps = [

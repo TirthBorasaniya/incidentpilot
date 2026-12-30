@@ -1,7 +1,8 @@
 """Finds where the words of a statement occur in the earlier steps of a run.
 
-Two texts share a passage when they have the same value (a number or an id) or the same four words
-in a row. That shows where the words occur. It does not show that the statement is true."""
+Two texts share a passage when they have the same value (a number, an id, a day or a time) or the
+same four words in a row. That shows where the words occur. It does not show that the statement is
+true."""
 
 import re
 from collections import defaultdict
@@ -11,18 +12,16 @@ from decimal import Decimal
 from functools import lru_cache
 from itertools import combinations
 
+from incidentpilot.inspector.moments import find_moments
 from incidentpilot.inspector.run import EMPTY, ERROR, OBSERVED, QUESTION, REFERENCE, Step
 
 # ============= Constants =============
 
 MIN_WORDS = 4
 MIN_CONTENT_WORDS = 2
-# a number with thousands separators; a date before its time; words joined to an id, address or
-# decimal number
+# a number with thousands separators; words joined to an id, address or decimal number
 TOKEN_PATTERN = re.compile(
-    r"\d{1,3}(?:,\d{3})+(?:\.\d+)?"
-    r"|\d{4}-\d\d-\d\d(?=T\d)"
-    r"|[A-Za-z0-9_]+(?:[.@+:'’-]+[A-Za-z0-9_]+)*"
+    r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|[A-Za-z0-9_]+(?:[.@+:'’-]+[A-Za-z0-9_]+)*"
 )
 NUMBER_PATTERN = re.compile(r"(\d+)(\.\d+)?(s|ms|h|kb|mb|gb|tb)?")
 # "1-hour" is a number and a word, "paypal_9497703" a name and a number, "gpu-node-03" one id
@@ -101,6 +100,36 @@ def make_token(text: str, start: int) -> Token:
     return Token(key, start, start + len(text), o_value, digits > 0, number is not None)
 
 
+def word_tokens(text: str, start: int, end: int) -> list[Token]:
+    """
+    Split a part of a text without dates and times.
+
+    Parameters
+    ----------
+    text : str
+        The whole text.
+    start : int
+        Start of the part.
+    end : int
+        End of the part.
+
+    Returns
+    -------
+    tokens_list : list[Token]
+        Words and values in order.
+    """
+    tokens_list = []
+    for match in TOKEN_PATTERN.finditer(text, start, end):
+        joined = TWO_TOKENS_PATTERN.fullmatch(match.group())
+        if joined is None:
+            tokens_list.append(make_token(match.group(), match.start()))
+            continue
+        for group in range(1, 5):
+            if joined[group]:
+                tokens_list.append(make_token(joined[group], match.start() + joined.start(group)))
+    return tokens_list
+
+
 @lru_cache(maxsize=4096)
 def tokenize(text: str) -> tuple[Token, ...]:
     """
@@ -114,19 +143,18 @@ def tokenize(text: str) -> tuple[Token, ...]:
     Returns
     -------
     tokens : tuple[Token, ...]
-        Tokens in order.
+        Tokens in order. A day and its year are two tokens, and so are a time and its seconds.
     """
     tokens_list = []
-    for match in TOKEN_PATTERN.finditer(text):
-        joined = TWO_TOKENS_PATTERN.fullmatch(match.group())
-        if joined is None:
-            tokens_list.append(make_token(match.group(), match.start()))
-            continue
-        for group in range(1, 5):
-            if joined[group]:
-                start = match.start() + joined.start(group)
-                tokens_list.append(make_token(joined[group], start))
-    return tuple(tokens_list)
+    position = 0
+    for moment in find_moments(text):
+        tokens_list += word_tokens(text, position, moment.start)
+        tokens_list += [
+            Token(part.key, part.start, part.end, part.o_value, o_digit=True, o_number=False)
+            for part in moment.parts
+        ]
+        position = moment.end
+    return (*tokens_list, *word_tokens(text, position, len(text)))
 
 
 # ============= Shared passages =============
