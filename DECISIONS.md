@@ -195,3 +195,10 @@ Context: the Langfuse client sent the messages and the reply of each model call 
 Decision: remove the client. `model_calls` keeps one row per attempt with the messages, the reply, the validation error, the provider's own usage object, the response time and whether the answer came from the cache.
 Alternatives: self-host Langfuse (rejected: a server and its databases for one table); export OpenTelemetry spans (rejected for now: nothing here reads them).
 Consequences: a run can be read from one SQLite file, and the tokens and time of each step are known. The messages contain log lines and alert text, so the database must not be published as it is.
+
+## D-029: The run inspector matches text and names no culprit
+Status: accepted (2026-12-30)
+Context: reports of the first agent quote metric values although the metric queries had failed, and the values do occur earlier, in the alert or in the runbook. A list of steps does not show that, and the citation check of the current agent tests only that an evidence id exists.
+Decision: `inspector` splits an answer into statements and looks up each one in the steps before it. Texts match when they share a number, an id, or four words in a row. The page names the kind of source, not a verdict, lists results that no statement uses, and explains a number as a sum only when its parts are in the same message and in earlier steps. The package uses the standard library only.
+Alternatives: ask a model where a statement comes from (rejected: its answer would need the same check); let the page name the step that went wrong (rejected: nothing here could verify such a hint, and a wrong one misleads); a general trace viewer (rejected: Langfuse, Phoenix and Inspect are good at that).
+Consequences: a correct statement can carry a label. Counts, reworded statements and dates in another form have no source by this rule, so the page says that a label is no error. Whether the labels help has to be tested with readers.

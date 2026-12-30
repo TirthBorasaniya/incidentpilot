@@ -11,7 +11,7 @@ SANDBOX_COMPOSE := docker compose -f docker-compose.yml -f sandbox/compose.sandb
 LINT_TARGETS := src scripts tests sandbox conftest.py
 
 .PHONY: setup lint format test test-integration up down logs clean plan index \
-	sandbox-secrets sandbox-up sandbox-down sandbox-logs check-faults record eval-recovery redteam benchmark demo record-demo eval mcp mcp-http mcp-list mcp-inspect results results-check
+	sandbox-secrets sandbox-up sandbox-down sandbox-logs check-faults record eval-recovery redteam benchmark demo record-demo eval inspect mcp mcp-http mcp-list mcp-inspect results results-check
 
 # ============= Environment =============
 
@@ -77,6 +77,12 @@ demo:
 
 record-demo:
 	bash scripts/record_demo.sh
+
+# ============= Inspector =============
+
+# writes the example runs, or RUNS="a.json b.json", as one page to .tmp/inspector.html
+inspect:
+	$(RUN) python scripts/inspect_run.py $(RUNS)
 
 # ============= MCP =============
 

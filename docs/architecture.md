@@ -73,6 +73,14 @@ first alert and its service is within the hop limit of the incident's services. 
 plain code. The agent for a new incident starts after the hold and re-reads its group from the
 webhook log, so alerts that arrived meanwhile are investigated together.
 
+## Run inspector
+
+`src/incidentpilot/inspector` reads a recorded run of any agent and writes one page that shows
+where each statement of the answer comes from. A reader turns the recording into numbered steps
+and says what each can show: a result of this run, a general text, the question, a failed call,
+an empty result. The lookup compares numbers, ids and runs of four words, and only with earlier
+steps. The package imports nothing from the agent.
+
 ## Trust boundaries
 
 | Boundary | Control |
@@ -81,6 +89,7 @@ webhook log, so alerts that arrived meanwhile are investigated together.
 | Alert content to the model | delimited untrusted-data block, delimiters defanged, instruction-like text neutralized |
 | Model output to tools | allowlists on services and actions, re-validation at the tool boundary |
 | Agent to the system | proposals only; execution through Slack approval, in a separate process; the agent itself holds no authority to change the system |
+| Recording to the inspector's page | escaped text, hidden characters shown by their code, a content security policy that allows one style and one script by hash |
 | Agent to the fault manifest | none: the manifest lives where the agent has no mount, and the injector token is blanked for its container |
 
 ## Evaluation

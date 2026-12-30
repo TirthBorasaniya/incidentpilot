@@ -55,6 +55,7 @@ flowchart LR
 | `src/incidentpilot/retrieval` | Runbook indexing, hybrid dense and sparse search |
 | `src/incidentpilot/replay` | Snapshot recorder and replay backend for recorded incidents |
 | `src/incidentpilot/eval` | Fault manifest, scoring, and the harnesses for the benchmark, recovery and red-team evaluations |
+| `src/incidentpilot/inspector` | Run inspector: shows where each statement of an agent's answer comes from |
 | `src/incidentpilot/mcp_server.py` | MCP server over stdio and streamable HTTP |
 | `sandbox/` | The target system: model server, feature worker, retraining job, drift monitor, traffic generator, fault injector |
 | `runbooks/` | 24 runbooks with front matter (`id`, `alerts`, `root_cause_category`, `allowed_actions`, `verification_query`) |
@@ -254,6 +255,37 @@ incident window, and the manifest entry under `recordings/{incident_id}/`. The
 replay backend starts Prometheus on the snapshot and pins every PromQL query to
 the incident's original timestamps, so a query returns what it returned live.
 Remediation tools run in dry-run mode during replay.
+
+
+## Run inspector
+
+An agent's report can read like a measurement and still repeat the runbook. `make inspect`
+writes recorded runs as one page, `.tmp/inspector.html`, that shows where each statement of
+an answer comes from: a result that the agent saw in this run, a general text such as a
+runbook or a policy, the question itself, or nothing earlier. A click on a statement opens
+the step and marks the shared words. Results that no statement uses are listed, and so are
+tools that a statement names although none of their calls returned anything.
+
+The inspector compares text, without a model: two texts match when they share a number, an
+id, or four words in a row. A label therefore shows where the words occur, not that the
+statement is true, and the page does not name the step that went wrong. `examples/runs`
+holds four failed runs:
+
+| Run | What the page shows |
+|---|---|
+| `incidentpilot_retraining.json` | Every statement repeats the runbook. The metric query was rejected, and no statement uses the one log line that points at the cause |
+| `incidentpilot_feature_freshness.json` | The value that Prometheus is said to confirm comes from the alert; the query had failed |
+| `tau_bench_retail_2.json` | A number of products that no earlier step contains, because the agent miscounted |
+| `tau2_bench_retail_47.json` | Two totals, of which one adds up and the other does not |
+
+The first two are runs of the first agent (D-027), whose recordings hold only what the tools
+returned. The other two are copies from public benchmarks under the MIT License, see
+[examples/runs/LICENSES.md](examples/runs/LICENSES.md). The recordings are untrusted text: the
+page escapes them, runs only its own script and loads nothing.
+
+Known limits: a reworded statement and a date written in another form find no source, a
+count is reported as "in no earlier step" even when it is right, and it has not been
+measured whether the labels help a reader or mislead one.
 
 
 ## Security: a finding from auditing my own agent
@@ -480,6 +512,7 @@ These parts were removed on 30 December 2026. Their code stays in the history:
 src/incidentpilot/   api, graph, tools, retrieval, replay, eval, common, mcp_server.py
 sandbox/             target system services, fault injector, Compose overlays, alert rules
 runbooks/            runbooks with front matter
+examples/runs/       recorded runs for the inspector, with their licenses
 configs/             allowlists, executor, models, topology, retrieval, PromQL templates, eval configs
 scripts/             command-line entry points for the make targets, and the demo script
 tests/               unit and integration tests, and the red-team payloads in tests/redteam
