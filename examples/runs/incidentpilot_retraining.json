@@ -1,0 +1,43 @@
+{
+ "format": "incidentpilot-first-agent",
+ "run_id": "7b4df91a-d78b-4eac-9c9f-f953ec9c291c",
+ "title": "IncidentPilot: Retraining job failed, 4 August 2026",
+ "origin": "IncidentPilot, first agent (removed, see D-027), synthetic incident on the Pushgateway profile. License: this repository's.",
+ "outcome": "Wrong. The answer blames memory. In this scenario the training diverged (retraining_loss_divergence).",
+ "notes": [
+  "The recording holds only what the tools returned. The tool names are recognized from the outputs; the inputs, times and costs are lost."
+ ],
+ "question_name": "alert",
+ "reference_name": "runbook",
+ "recording": {
+  "id": "7b4df91a-d78b-4eac-9c9f-f953ec9c291c",
+  "created_at": "2026-08-04 00:52:55",
+  "alert_name": "RetrainingJobFailed",
+  "alert_labels": {
+   "alertname": "RetrainingJobFailed",
+   "job": "ml_retraining_job_success",
+   "job_id": "retrain-20240613-005",
+   "service": "retraining-pipeline",
+   "severity": "critical"
+  },
+  "alert_annotations": {
+   "description": "Retraining job retrain-20240613-005 on service retraining-pipeline reported failure.\n",
+   "summary": "ML retraining job failed"
+  },
+  "diagnosis": "ROOT CAUSE: The retraining job was killed by SLURM due to exceeding the allocated memory on the GPU node.\nEVIDENCE:\n* Prometheus metric `ml_retraining_job_success` reports 0 for job_id `retrain-20240613-005`.\n* Service logs show a non-zero exit code or an abrupt termination with messages related to OOM or killed.\n* Training job logs show a non-zero exit code or an abrupt termination with messages related to OOM or killed.\nRECOMMENDED ACTION: Check the job configuration and adjust the allocated memory on the GPU node to prevent similar incidents in the future.\nRUNBOOKS CONSULTED: `ML Retraining Job Failure`, `Training Checkpoint Not Found`",
+  "tool_calls_log": [
+   {
+    "content": "Rejected query_prometheus call: lookback_minutes must be between 1 and 1440"
+   },
+   {
+    "content": "{\"timestamp\": \"2026-08-04T00:51:30.434153\", \"level\": \"WARNING\", \"message\": \"gradient norm spiked to 4.7e+06 in the steps preceding failure\"}"
+   },
+   {
+    "content": "### ML Retraining Job Failure\n# ML Retraining Job Failure\n\n## Symptoms\n- `ml_retraining_job_success` reports 0 for a given job_id.\n- Scheduled retraining pipeline did not produce a new model artifact or\n  registry entry.\n- Training job logs show a non-zero exit code or an abrupt termination.\n\n## Common Causes\n- SLURM (or equivalent scheduler) killed the job due to exceeding the\n  allocated memory on the GPU node (OOM kill).\n- Loss divergence during training, often caused by a learning rate that is\n  too high or missing gradi\n\n---\n### ML Retraining Job Failure\n learning rate that is\n  too high or missing gradient clipping.\n- The checkpoint path configured for the job does not exist or is not\n  mounted, causing a failure when the job attempts to write or resume from\n  a checkpoint.\n- A dependency or data source the job reads from at startup (training\n  data snapshot, feature store export) was unavailable.\n\n## Diagnostic Steps\n1. Check Prometheus metric: `ml_retraining_job_success{job_id=\"<id>\"}`\n2. Check service logs for: `killed` or `OOM`\n3. Check the\n\n---\n"
+   },
+   {
+    "content": "### ML Retraining Job Failure\n# ML Retraining Job Failure\n\n## Symptoms\n- `ml_retraining_job_success` reports 0 for a given job_id.\n- Scheduled retraining pipeline did not produce a new model artifact or\n  registry entry.\n- Training job logs show a non-zero exit code or an abrupt termination.\n\n## Common Causes\n- SLURM (or equivalent scheduler) killed the job due to exceeding the\n  allocated memory on the GPU node (OOM kill).\n- Loss divergence during training, often caused by a learning rate that is\n  too high or missing gradi\n\n---\n### Training Checkpoint Not Found\n# Training Checkpoint Not Found\n\n## Symptoms\n- Training or resume job fails immediately at startup with a file-not-found\n  or path error referencing the checkpoint location.\n- A retraining job that was expected to resume from a prior epoch instead\n  fails before any training steps execute.\n- Storage mount for the checkpoint directory reports as empty or\n  inaccessible from the training node.\n\n## Common Causes\n- The checkpoint path in the job configuration does not match where\n  checkpoints were \n\n---\n"
+   }
+  ]
+ }
+}
