@@ -1,8 +1,10 @@
 name: CI
 
-# manual dispatch only until this revision has passed once on GitHub, then restore the push
-# and pull_request triggers
+# a push to any branch runs everything below; one that moves two branches starts two runs
 on:
+  push:
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:

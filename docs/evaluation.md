@@ -71,8 +71,10 @@ the held-out evaluations.
 
 ## Tests
 
-`make lint` runs ruff and mypy, and `make test` runs the unit suite. The
-integration tests need a running sandbox and are selected with
+`make lint` runs ruff and mypy, and `make test` runs the unit suite. The `CI`
+workflow runs both on GitHub after every push.
+
+The integration tests need a running sandbox and are selected with
 `make test-integration`: the F3 end-to-end test, the live fault-to-alert test,
 and the test that a replayed incident returns the same PromQL results as its live
 run. The `integration` GitHub workflow

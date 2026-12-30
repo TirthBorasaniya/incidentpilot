@@ -124,7 +124,7 @@ Status: accepted (2026-11-04)
 Context: no workflow revision has a recorded green run, and a failing workflow on a public repository is worse than none.
 Decision: both workflows start only by manual dispatch. The unit workflow regains its push and pull request triggers after its first green run. The integration workflow checks that its secrets are set, prints only the names of missing ones, and skips cleanly when any is absent.
 Alternatives: a nightly schedule (rejected until the tests have run on a runner at least once).
-Consequences: until then a push is not checked by CI, only by the local check script.
+Consequences: until then a push is not checked by CI, only by the local check script. For the unit workflow, D-034 ended this.
 
 ## D-019: Python 3.11 and exact pins in a lockfile
 Status: accepted (2026-11-04)
@@ -230,3 +230,10 @@ Context: the prompt held the first 1,500 characters of the runbook. In all ten r
 Decision: the prompt holds the whole runbook up to 3,000 characters, which no current one exceeds. In a longer one the longest other section loses its last items, with a note in their place. The headings and the contraindications always stay, even beyond the limit. When a runbook has no contraindications, the prompt says so.
 Alternatives: no limit (rejected: a single long runbook could use up the token budget of an incident); the old limit with the contraindications first (rejected: every runbook would lose other text, `retraining-failure` the lines that say when to pause); escalate whenever the section is missing (rejected: the expected action for corrupted training data is a pause, and its runbook has no such section).
 Consequences: the prompt grows by about 700 characters on average. The section is found by its heading, so a test rejects unknown headings. In the six runbooks it warns only of actions that they do not offer, so the cut could not have led the model to a contraindicated action. The effect on a real model's choices is not measured.
+
+## D-034: The unit workflow starts on every push
+Status: accepted (2026-12-30)
+Context: under D-018 the workflow waited for a first run by hand, and none was started until 30 December. Until then commits reached `main` unchecked, one of them with a failing test.
+Decision: `ci.yml` starts on every push to any branch, on pull requests to `main`, and by hand. The integration workflow stays manual, because it needs Docker, a model key and the shared tokens.
+Alternatives: pushes to `main` only (rejected: a push to a work branch would go unchecked); keep waiting for a green run by hand (rejected: nothing reminds anyone to start it).
+Consequences: a push that moves two branches starts two runs of the same commit. A failing test is visible on the public repository.

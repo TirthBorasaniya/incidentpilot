@@ -208,6 +208,18 @@ def workflow(name: str) -> dict:
     return yaml.safe_load((REPO_ROOT / ".github" / "workflows" / name).read_text())
 
 
+def test_the_full_suite_runs_on_every_push():
+    """No branch or path is left out, and the job runs the whole unit suite with lint and types."""
+    parsed = workflow("ci.yml")
+    triggers = parsed[True]
+    commands = "\n".join(step.get("run", "") for step in parsed["jobs"]["check"]["steps"])
+
+    assert "push" in triggers and triggers["push"] is None
+    assert "if" not in parsed["jobs"]["check"]
+    assert re.search(r"pytest -q$", commands, re.MULTILINE)
+    assert "ruff check" in commands and "ruff format --check" in commands and "mypy" in commands
+
+
 def test_the_integration_workflow_is_manual_and_guards_its_secrets():
     """Dispatch only, read-only permissions, secrets only through the secrets context, and a
     skip when any is missing; no step echoes a secret value."""
