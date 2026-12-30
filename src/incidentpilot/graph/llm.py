@@ -1,5 +1,5 @@
 """LLM call helper for graph nodes: prompt loading, untrusted-content rendering, budget
-charging, and per-call accounting stored in state."""
+charging, and per-call accounting stored in the state and in the database."""
 
 import json
 from functools import cache
@@ -8,6 +8,7 @@ from typing import Any, TypeVar
 
 from pydantic import BaseModel
 
+from incidentpilot.common.audit import record_model_calls
 from incidentpilot.common.models import node_max_tokens, node_model
 from incidentpilot.graph.budget import charge
 from incidentpilot.graph.deps import GraphDeps
@@ -127,7 +128,7 @@ def call_node(
     deps : GraphDeps
         Dependencies.
     state : dict
-        Current state; read for `budget` and `llm_calls`.
+        Current state; read for `incident_id`, `budget` and `llm_calls`.
     node : str
         Node name, selecting model and token limit.
     messages_list : list[dict]
@@ -142,7 +143,7 @@ def call_node(
     parsed : BaseModel | None
         Validated output, or None when the caller must fall back.
     attempt_info : dict
-        Attempts, errors, and the last schema-valid reply.
+        Attempts, errors, the requests made, and the last schema-valid reply.
     update_dict : dict
         `budget` and `llm_calls` updates to merge into the node's return value.
     """
@@ -159,14 +160,10 @@ def call_node(
         "tokens": attempt_info["tokens"],
         "errors": attempt_info["errors"],
     }
-    deps.trace.generation(
-        name=node,
-        model=model,
-        input=messages_list,
-        output=parsed.model_dump() if parsed is not None else {"errors": attempt_info["errors"]},
-        metadata={"attempts": attempt_info["attempts"], "fallback": parsed is None},
-        usage_details={"total": attempt_info["tokens"]},
-    )
+    if deps.o_persist:
+        record_model_calls(
+            state["incident_id"], node, model, attempt_info["calls"], db_path=deps.db_path
+        )
     update_dict = {
         "budget": charge(state["budget"], tokens=attempt_info["tokens"]),
         "llm_calls": [*state.get("llm_calls", []), call_record],

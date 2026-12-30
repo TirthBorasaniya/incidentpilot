@@ -80,7 +80,8 @@ class UsageStats:
 
 @dataclass
 class LLMResponse:
-    """Normalized chat completion. `tool_calls` items are `{id, name, arguments}`."""
+    """Normalized chat completion. `tool_calls` items are `{id, name, arguments}`, and
+    `seconds` is the response time measured when the provider answered."""
 
     content: str | None
     tool_calls: list[dict]
@@ -88,6 +89,7 @@ class LLMResponse:
     model: str
     finish_reason: str | None
     cached: bool
+    seconds: float
 
 
 # ============= Client =============
@@ -226,7 +228,8 @@ class LLMClient:
 
     def _to_response(self, model: str, raw_dict: dict, o_cached: bool) -> LLMResponse:
         """Convert a stored provider response into an `LLMResponse`, raising cached errors."""
-        self.stats.provider_seconds += float(raw_dict.get(PROVIDER_SECONDS_KEY) or 0.0)
+        seconds = float(raw_dict.get(PROVIDER_SECONDS_KEY) or 0.0)
+        self.stats.provider_seconds += seconds
         if "error" in raw_dict:
             self.stats.bad_requests += 1
             raise LLMBadRequestError(raw_dict["error"].get("message", "bad request"))
@@ -250,6 +253,7 @@ class LLMClient:
             model=model,
             finish_reason=choice.get("finish_reason"),
             cached=o_cached,
+            seconds=seconds,
         )
 
     def structured(
@@ -281,9 +285,10 @@ class LLMClient:
         parsed : BaseModel | None
             Validated object, or None when both attempts failed and the caller must fall back.
         attempt_info : dict
-            `{"attempts", "malformed_first", "errors", "tokens", "last_parsed"}`, where
+            `{"attempts", "malformed_first", "errors", "tokens", "last_parsed", "calls"}`, where
             `last_parsed` is the latest reply that passed the schema but possibly failed the
-            semantic validator, so callers can salvage its valid parts.
+            semantic validator, so callers can salvage its valid parts, and `calls` has one
+            `{messages, reply, usage, seconds, cached, error}` per attempt.
         """
         self.stats.structured_calls += 1
         schema_text = json.dumps(schema.model_json_schema(), sort_keys=True)
@@ -301,10 +306,13 @@ class LLMClient:
             "errors": [],
             "tokens": 0,
             "last_parsed": None,
+            "calls": [],
         }
 
         for attempt_index in range(2):
             attempt_info["attempts"] += 1
+            call_dict: dict[str, Any] = {"messages": request_messages}
+            attempt_info["calls"].append(call_dict)
             try:
                 response = self.chat(
                     model,
@@ -315,6 +323,12 @@ class LLMClient:
             except LLMBadRequestError as error:
                 error_text = f"provider rejected output: {error}"
             else:
+                call_dict.update(
+                    reply=response.content,
+                    usage=response.usage,
+                    seconds=response.seconds,
+                    cached=response.cached,
+                )
                 attempt_info["tokens"] += int(response.usage.get("total_tokens") or 0)
                 try:
                     parsed = schema.model_validate_json(response.content or "")
@@ -329,6 +343,7 @@ class LLMClient:
                     {"role": "assistant", "content": response.content or ""},
                 ]
 
+            call_dict["error"] = error_text
             attempt_info["errors"].append(error_text)
             if attempt_index == 0:
                 attempt_info["malformed_first"] = True

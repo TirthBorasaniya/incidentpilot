@@ -25,7 +25,6 @@ def build_live_deps(
     settings: Settings,
     llm_cache: DiskCache,
     tool_context: ToolContext | None = None,
-    trace=None,
     notifier=None,
     executor=None,
 ) -> GraphDeps:
@@ -40,8 +39,6 @@ def build_live_deps(
         Shared LLM cache; each incident gets its own client so usage is per incident.
     tool_context : ToolContext | None
         Tool context; a live default when None.
-    trace : Any
-        Langfuse trace handle.
     notifier : Any
         Slack notifier.
     executor : Any
@@ -52,7 +49,7 @@ def build_live_deps(
     deps : GraphDeps
         Ready dependencies.
     """
-    deps = GraphDeps(
+    return GraphDeps(
         llm_client=LLMClient(
             secret_value(settings.groq_api_key), llm_cache, o_offline=settings.o_llm_offline
         ),
@@ -64,6 +61,3 @@ def build_live_deps(
         db_path=settings.db_path,
         approver_ids=settings.approver_id_set(),
     )
-    if trace is not None:
-        deps.trace = trace
-    return deps

@@ -188,3 +188,10 @@ Context: the first version of the agent let its model call four tools and wrote 
 Decision: remove the graph, its tools, the context variable that they read, the baseline and anchoring runs, the judge and the planned Pushgateway incidents. Five attacks go with them: four that ask for a tool call and one that asks for the names of the tools, which the remaining agent cannot meet by design. The Pushgateway scenarios stay, because they need no sandbox and give the causes of the first agent's stored runs.
 Alternatives: keep it as the comparison (rejected: it differs from the current agent in tools, prompt and output at once, so a difference would have no single cause); keep the five attacks (rejected: an attack that cannot succeed only lowers the rate).
 Consequences: no model takes part in any score. The incident table keeps the columns that the first agent filled, so that its stored runs can still be read.
+
+## D-028: Model calls are stored in the database, not in Langfuse
+Status: accepted (2026-12-30)
+Context: the Langfuse client sent the messages and the reply of each model call to a hosted service, with one token total per node that added input, output and the repair attempt together. Tool results never went there, so a run could not be read in one place, and without an account the messages were lost.
+Decision: remove the client. `model_calls` keeps one row per attempt with the messages, the reply, the validation error, the provider's own usage object, the response time and whether the answer came from the cache.
+Alternatives: self-host Langfuse (rejected: a server and its databases for one table); export OpenTelemetry spans (rejected for now: nothing here reads them).
+Consequences: a run can be read from one SQLite file, and the tokens and time of each step are known. The messages contain log lines and alert text, so the database must not be published as it is.

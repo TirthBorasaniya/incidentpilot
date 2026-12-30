@@ -32,11 +32,6 @@ class Settings(BaseSettings):
     slack_approver_ids: str = ""
     slack_oncall_group_id: str = ""
 
-    # ============= Tracing =============
-    langfuse_public_key: str | None = None
-    langfuse_secret_key: SecretStr | None = None
-    langfuse_host: str = "https://cloud.langfuse.com"
-
     # ============= Backends =============
     profile: str = Field(default="sandbox", description="pushgateway or sandbox")
     prometheus_url: str = "http://localhost:9090"

@@ -19,7 +19,6 @@ dependencies = [
     "groq==0.37.1",
     "qdrant-client==1.15.1",
     "fastembed==0.2.7",
-    "langfuse==2.60.10",
     "slack-sdk==3.37.0",
     "slack-bolt==1.26.0",
     "docker==7.1.0",

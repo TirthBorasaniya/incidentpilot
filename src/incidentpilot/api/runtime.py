@@ -1,5 +1,5 @@
-"""Long-lived application runtime: tracer, LLM cache, checkpointed graph, Slack notifier,
-executor client, approval service, and the functions that run incidents."""
+"""Long-lived application runtime: LLM cache, checkpointed graph, Slack notifier, executor
+client, approval service, and the function that runs an incident."""
 
 import logging
 import sqlite3
@@ -11,7 +11,6 @@ from slack_sdk import WebClient
 from incidentpilot.common.audit import update_incident_fields, webhook_alerts_for_incident
 from incidentpilot.common.cache import DiskCache
 from incidentpilot.common.settings import Settings, get_settings, secret_value
-from incidentpilot.common.tracing import Tracer
 from incidentpilot.graph.approvals import ApprovalService
 from incidentpilot.graph.build import build_graph
 from incidentpilot.graph.deps import GraphDeps
@@ -35,11 +34,6 @@ class AppRuntime:
             Settings; read from the environment when None.
         """
         self.settings = settings or get_settings()
-        self.tracer = Tracer(
-            self.settings.langfuse_public_key,
-            secret_value(self.settings.langfuse_secret_key),
-            self.settings.langfuse_host,
-        )
         self.llm_cache = DiskCache(self.settings.llm_cache_dir)
         self.settings.checkpoint_db_path.parent.mkdir(parents=True, exist_ok=True)
         self.checkpointer = SqliteSaver(
@@ -66,7 +60,6 @@ class AppRuntime:
         return build_live_deps(
             self.settings,
             self.llm_cache,
-            trace=self.tracer.trace("incident", incident_id),
             notifier=self.notifier,
             executor=self.executor,
         )
@@ -105,8 +98,6 @@ class AppRuntime:
             logger.exception("agent run failed", extra={"incident_id": incident_id})
             update_incident_fields(incident_id, status="failed", metrics_json={"error": str(error)})
             return
-        finally:
-            self.tracer.flush()
         update_incident_fields(
             incident_id,
             metrics_json={

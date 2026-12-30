@@ -1,9 +1,17 @@
 """End-to-end tests of the evidence-first graph with scripted LLM replies."""
 
+import json
+
 import pytest
 
 from incidentpilot.common import status
-from incidentpilot.common.audit import get_incident, init_db, log_incident, read_audit
+from incidentpilot.common.audit import (
+    get_incident,
+    init_db,
+    log_incident,
+    read_audit,
+    read_model_calls,
+)
 from incidentpilot.graph import budget as budget_module
 from incidentpilot.graph.build import build_graph
 from incidentpilot.tools.context import DefenseConfig
@@ -106,6 +114,27 @@ def test_state_is_persisted_for_replay(tmp_path):
     # a state-changing proposal pauses for approval instead of closing
     assert events_list[-1] == "approval_requested"
     assert state["status"] == status.AWAITING_APPROVAL
+
+
+def test_every_model_call_is_stored_with_what_it_used(tmp_path):
+    """A run can be read back: one row per attempt in order, with its request, reply and usage."""
+    state, deps = run(tmp_path, replies={**REPLIES, "diagnose": [{"summary": "x"}, DIAGNOSIS]})
+    calls_list = read_model_calls("inc-1", db_path=deps.db_path)
+
+    assert [(call["node"], call["attempt"]) for call in calls_list] == [
+        ("summarize_evidence", 1),
+        ("hypothesize", 1),
+        ("test_hypotheses", 1),
+        ("test_hypotheses", 1),
+        ("diagnose", 1),
+        ("diagnose", 2),
+        ("propose", 1),
+    ]
+    assert json.loads(calls_list[0]["reply"]) == SUMMARY
+    assert "<untrusted_alert_data>" in calls_list[0]["messages"][1]["content"]
+    assert calls_list[4]["error"] and calls_list[5]["error"] is None
+    used = sum(call["usage"]["total_tokens"] for call in calls_list)
+    assert used == state["budget"]["tokens_used"] > 0
 
 
 def test_invalid_citations_after_repair_give_low_confidence_with_supported_claims(tmp_path):

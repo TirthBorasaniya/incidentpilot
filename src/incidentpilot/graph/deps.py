@@ -1,14 +1,13 @@
 """Runtime dependencies of the incident graph, passed through the run config so the
 checkpointed state stays plain JSON."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from langchain_core.runnables import RunnableConfig
 
 from incidentpilot.common.llm_client import LLMClient
-from incidentpilot.common.tracing import NullObservation
 from incidentpilot.retrieval.runbooks import Runbook
 from incidentpilot.tools.context import ToolContext
 
@@ -32,7 +31,6 @@ class GraphDeps:
     executor: Any = None
     db_path: Path | None = None
     o_persist: bool = True
-    trace: Any = field(default_factory=NullObservation)
     approver_ids: frozenset[str] = frozenset()
     verify_poll_seconds: float = 15.0
     verify_timeout_seconds: float = 600.0

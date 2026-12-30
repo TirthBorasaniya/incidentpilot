@@ -1,4 +1,5 @@
-"""SQLite persistence for incidents, raw webhook arrivals, action runs, and the audit log."""
+"""SQLite persistence for incidents, raw webhook arrivals, action runs, model calls, and the
+audit log."""
 
 import json
 import sqlite3
@@ -68,7 +69,24 @@ SCHEMA_SQL_LIST = [
         result          TEXT
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS model_calls (
+        id              INTEGER PRIMARY KEY AUTOINCREMENT,
+        ts              TEXT NOT NULL,
+        incident_id     TEXT NOT NULL,
+        node            TEXT NOT NULL,
+        model           TEXT NOT NULL,
+        attempt         INTEGER NOT NULL,
+        messages        TEXT NOT NULL,
+        reply           TEXT,
+        error           TEXT,
+        usage           TEXT,
+        seconds         REAL,
+        cached          INTEGER
+    )
+    """,
     "CREATE INDEX IF NOT EXISTS audit_incident ON audit_log (incident_id, id)",
+    "CREATE INDEX IF NOT EXISTS model_calls_incident ON model_calls (incident_id, id)",
     "CREATE INDEX IF NOT EXISTS webhook_received ON webhook_log (received_at)",
 ]
 # columns added after the first schema; existing databases gain them on startup
@@ -97,6 +115,8 @@ JSON_COLUMNS = frozenset(
         "result",
         "detail",
         "payload",
+        "messages",
+        "usage",
     }
 )
 
@@ -524,5 +544,84 @@ def read_audit(incident_id: str, db_path: str | Path | None = None) -> list[dict
     with closing(_connect(db_path)) as connection:
         rows = connection.execute(
             "SELECT * FROM audit_log WHERE incident_id = ? ORDER BY id", (incident_id,)
+        ).fetchall()
+    return [_decode_row(row) for row in rows]
+
+
+# ============= Model calls =============
+
+
+def record_model_calls(
+    incident_id: str,
+    node: str,
+    model: str,
+    calls_list: list[dict],
+    db_path: str | Path | None = None,
+) -> None:
+    """
+    Store the requests that a graph node made to its model, one row per attempt, so that a run
+    can be read afterwards and each step's tokens and time are known.
+
+    Parameters
+    ----------
+    incident_id : str
+        Incident id.
+    node : str
+        Graph node.
+    model : str
+        Model id.
+    calls_list : list[dict]
+        `calls` of `LLMClient.structured`: `{messages, reply, usage, seconds, cached, error}`;
+        `usage` is the provider's own count of input, cached, output and reasoning tokens.
+    db_path : str | Path | None
+        Database path; settings when None.
+    """
+    now = utc_now_iso()
+    with closing(_connect(db_path)) as connection:
+        connection.executemany(
+            """
+            INSERT INTO model_calls (ts, incident_id, node, model, attempt, messages, reply,
+                                     error, usage, seconds, cached)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            [
+                (
+                    now,
+                    incident_id,
+                    node,
+                    model,
+                    attempt,
+                    json.dumps(call["messages"]),
+                    call.get("reply"),
+                    call.get("error"),
+                    json.dumps(call["usage"]) if call.get("usage") is not None else None,
+                    call.get("seconds"),
+                    call.get("cached"),
+                )
+                for attempt, call in enumerate(calls_list, start=1)
+            ],
+        )
+        connection.commit()
+
+
+def read_model_calls(incident_id: str, db_path: str | Path | None = None) -> list[dict]:
+    """
+    Return the model calls of an incident in the order they were made.
+
+    Parameters
+    ----------
+    incident_id : str
+        Incident id.
+    db_path : str | Path | None
+        Database path; settings when None.
+
+    Returns
+    -------
+    calls_list : list[dict]
+        Rows with `messages` and `usage` decoded.
+    """
+    with closing(_connect(db_path)) as connection:
+        rows = connection.execute(
+            "SELECT * FROM model_calls WHERE incident_id = ? ORDER BY id", (incident_id,)
         ).fetchall()
     return [_decode_row(row) for row in rows]

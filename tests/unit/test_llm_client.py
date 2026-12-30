@@ -140,3 +140,18 @@ def test_provider_time_is_stored_and_replayed_from_the_cache(tmp_path):
     assert first.stats.provider_seconds >= 0.05
     assert second.stats.cache_hits == 1
     assert second.stats.provider_seconds == first.stats.provider_seconds
+
+
+def test_every_attempt_is_kept_with_its_request_reply_and_usage(make_llm):
+    """The calls hold what was asked, what came back, what it used, and why it was repeated."""
+    client, _ = make_llm(["not json", {"category": "capacity", "score": 3}])
+
+    _, info = client.structured("m", [{"role": "user", "content": "q"}], Answer)
+    first, second = info["calls"]
+
+    assert first["reply"] == "not json" and "JSON" in first["error"]
+    assert first["messages"][0]["content"].startswith("q")
+    assert second["messages"][: len(first["messages"])] == first["messages"]
+    assert second["messages"][-1]["role"] == "user" and "error" not in second
+    assert [call["usage"]["prompt_tokens"] for call in info["calls"]] == [10, 10]
+    assert all(call["seconds"] >= 0 and call["cached"] is False for call in info["calls"])

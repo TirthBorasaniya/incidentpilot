@@ -41,7 +41,6 @@ async def lifespan(app: FastAPI):
     configure_logging("incidentpilot-api")
     init_db(settings.db_path)
     runtime = AppRuntime(settings)
-    runtime.tracer.check_auth()
     app.state.runtime = runtime
     stop_checks = start_background_checks(runtime.approvals)
     socket_handler = None
@@ -59,7 +58,6 @@ async def lifespan(app: FastAPI):
     stop_checks.set()
     if socket_handler is not None:
         socket_handler.close()
-    runtime.tracer.flush()
 
 
 def create_app() -> FastAPI:

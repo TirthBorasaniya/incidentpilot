@@ -1,15 +1,16 @@
 # IncidentPilot
 
 An ML pipeline alert fires at 2am and the on-call engineer starts from nothing:
-which metric moved, what the logs say, which runbook applies, and whether this
-is the same failure as last week. IncidentPilot is an on-call agent for an ML
-serving stack that does that first pass. When Prometheus fires an alert, it
-gathers evidence from live metrics and logs, forms and tests hypotheses,
-retrieves the matching runbook, and posts an evidence-cited diagnosis to Slack.
+which metric moved, what the logs say, and which runbook applies. IncidentPilot is
+an on-call agent for an ML serving stack that does that first pass. When Prometheus
+fires an alert, it gathers evidence from live metrics and logs, forms and tests
+hypotheses, retrieves the matching runbook, and posts an evidence-cited diagnosis to
+Slack.
 It proposes one remediation from an allowlist, executes it only after an
-authorized human approves it in Slack, and then verifies recovery against the
-metric that triggered the alert. Every step is traced and written to an audit
-log, and its read-only tools are also exposed as an MCP server.
+authorized human approves it in Slack, and then checks recovery with the
+verification query of the runbook. Every step is written to an audit log, every
+model call is stored with its input, its reply and the tokens it used, and the
+read-only tools are also exposed as an MCP server.
 
 It runs against a sandboxed ML serving stack with real services, real metrics,
 real logs, and a fault injector that records ground truth, in Docker Compose.
@@ -42,8 +43,7 @@ flowchart LR
   G -->|diagnosis and approval card| SL[Slack, Socket Mode]
   SL -->|approve or reject| G
   G -->|allowlisted action| EX[Executor] --> Sandbox
-  G --> LF[Langfuse]
-  G --> DB[(SQLite incidents, audit, checkpoints)]
+  G --> DB[(SQLite incidents, audit, model calls, checkpoints)]
   MCP[MCP server] --> G
 ```
 
@@ -62,14 +62,15 @@ flowchart LR
 
 ## Quickstart
 
-**Prerequisites.** Docker with Compose, `uv`, a Groq API key
-(https://console.groq.com), a Slack app with Socket Mode and Interactivity
-enabled, and a Langfuse key pair. The project requires Python 3.11 because the
-pinned `fastembed` supports no newer interpreter; `make setup` installs it
+**Prerequisites.** Docker with Compose, `uv` and a Groq API key
+(https://console.groq.com). A Slack app with Socket Mode and Interactivity
+enabled is optional: with `SLACK_BOT_TOKEN` and `SLACK_APP_TOKEN` left empty,
+approvals go through the admin endpoint. The project requires Python 3.11 because
+the pinned `fastembed` supports no newer interpreter; `make setup` installs it
 under `./.cache`.
 
 ```bash
-# 1. configure: copy the template, then fill in every value in .env
+# 1. configure: copy the template, then fill in the values in .env
 cp .env.example .env && chmod 600 .env
 
 # 2. install the locked environment
@@ -465,6 +466,7 @@ These parts were removed on 30 December 2026. Their code stays in the history:
 | Postmortems and their evaluation | A second model text about the same incident, whose citations were checked only for existing evidence ids | D-025 |
 | Incident memory | Past incidents were stored and searched, but no step used what the search returned | D-026 |
 | First agent, its baseline and anchoring runs, and the judge model | Its free text could only be scored through another model, and the comparison was never run | D-027 |
+| Langfuse client | It sent only the model calls to a hosted service; they are now stored in the database | D-028 |
 
 
 ## Repository layout

@@ -32,7 +32,6 @@ def api(tmp_path, monkeypatch):
         "WEBHOOK_TOKEN": "hook-secret",
         "SLACK_BOT_TOKEN": "",
         "SLACK_APP_TOKEN": "",
-        "LANGFUSE_PUBLIC_KEY": "",
     }.items():
         monkeypatch.setenv(key, str(value))
     from incidentpilot.api.webhook import create_app
