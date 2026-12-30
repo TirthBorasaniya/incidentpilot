@@ -6,7 +6,7 @@ true."""
 
 import re
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Sequence, Set
 from dataclasses import dataclass
 from decimal import Decimal
 from functools import lru_cache
@@ -231,7 +231,7 @@ def shared_runs(
 
 @dataclass(frozen=True)
 class Source:
-    """A step that shares passages with a statement."""
+    """A step that shares passages with a statement, or that the statement cites."""
 
     kind: str
     number: int
@@ -253,13 +253,15 @@ class Finding:
     """
     Where a statement comes from.
 
-    `sources` has at most one step per kind. `computed` pairs a number of the statement with the
-    sum or difference that gives it. `missing` lists numbers and ids that no earlier step contains
-    and that are no such result. `silent_tools` lists tools that the statement names and that
-    returned nothing.
+    `sources` has at most one step per kind. `cited` has every step that the statement cites, also
+    those that share nothing with it. `computed` pairs a number of the statement with the sum or
+    difference that gives it. `missing` lists numbers and ids that no earlier step contains and
+    that are no such result. `silent_tools` lists tools that the statement names and that returned
+    nothing.
     """
 
     sources: tuple[Source, ...] = ()
+    cited: tuple[Source, ...] = ()
     computed: tuple[tuple[str, str], ...] = ()
     missing: tuple[str, ...] = ()
     silent_tools: tuple[SilentTool, ...] = ()
@@ -270,13 +272,116 @@ class Finding:
         `seen` when an observed result shares its words, `mixed` when a reference text shares
         others of them, `unseen` when only other steps do, and `open` when none does.
         """
-        kinds_set = {source.kind for source in self.sources}
+        kinds_set = {source.kind for source in (*self.sources, *self.cited) if source.passages}
         if OBSERVED in kinds_set:
             return "mixed" if REFERENCE in kinds_set else "seen"
         return "unseen" if kinds_set else "open"
 
 
-def best_source(statement: str, steps_list: Sequence[Step], kind: str) -> Source | None:
+def same_numbers(
+    statement: str,
+    statement_tokens: Sequence[Token],
+    step_tokens: Sequence[Token],
+    o_cited: bool,
+) -> list[tuple[int, int, int]]:
+    """
+    Find the numbers of a statement in a short result, also when the statement rounds them or
+    writes a share as a percentage: "31%" is 0.3125.
+
+    Parameters
+    ----------
+    statement : str
+        One statement.
+    statement_tokens : Sequence[Token]
+        Its words.
+    step_tokens : Sequence[Token]
+        Words of the result.
+    o_cited : bool
+        The statement cites this result.
+
+    Returns
+    -------
+    runs_list : list[tuple[int, int, int]]
+        `(position in the statement, position in the step, 1)`. A single digit without a percent
+        sign is close to too many numbers, so it counts only in a cited result, and exactly.
+    """
+    runs_list = []
+    for first, token in enumerate(statement_tokens):
+        written = NUMBER_PATTERN.fullmatch(
+            statement[token.start : token.end].lower().replace(",", "")
+        )
+        if not token.o_number or written is None:
+            continue
+        o_percent = statement[token.end :].lstrip().startswith(("%", "percent"))
+        o_rounded = o_percent or len(written[1] + (written[2] or "")) > 1
+        if not (o_rounded or o_cited):
+            continue
+        # half of the last digit that is written
+        tolerance = Decimal(5).scaleb(-len(written[2] or ".")) if o_rounded else Decimal(0)
+        distances_list = [
+            (abs(Decimal(other.key) * factor - Decimal(token.key)), position)
+            for position, other in enumerate(step_tokens)
+            if other.o_number
+            for factor in ((1, 100) if o_percent else (1,))
+        ]
+        distance, position = min(distances_list, default=(Decimal(1), 0))
+        if distance <= tolerance:
+            runs_list.append((first, position, 1))
+    return runs_list
+
+
+def compare(statement: str, step: Step, o_cited: bool = False) -> tuple[Source, int, int]:
+    """
+    Compare a statement with one step.
+
+    Parameters
+    ----------
+    statement : str
+        One statement.
+    step : Step
+        An earlier step.
+    o_cited : bool
+        The statement cites this step.
+
+    Returns
+    -------
+    source : Source
+        The step with the passages that both share; none for a failed call that the agent cites and
+        for an empty result, because these only repeat what was asked. Results that the agent
+        cites by name are short, so there a rounded number counts too.
+    values : int
+        Shared numbers and ids.
+    words : int
+        Shared words.
+    """
+    o_citable = bool(step.cited_as)
+    if step.kind == EMPTY or (step.kind == ERROR and o_citable):
+        return Source(step.kind, step.number, ()), 0, 0
+    statement_tokens, step_tokens = tokenize(statement), tokenize(step.text)
+    runs_list = shared_runs(statement_tokens, step_tokens)
+    shared_set = {index for first, _, length in runs_list for index in range(first, first + length)}
+    values_set = {index for index in shared_set if statement_tokens[index].o_value}
+    if o_citable:
+        for run in same_numbers(statement, statement_tokens, step_tokens, o_cited):
+            if run[0] not in shared_set:
+                runs_list.append(run)
+            values_set.add(run[0])
+    passages = tuple(
+        Passage(
+            statement_tokens[first].start,
+            statement_tokens[first + length - 1].end,
+            step_tokens[position].start,
+            step_tokens[position + length - 1].end,
+        )
+        for first, position, length in sorted(runs_list)
+    )
+    source = Source(step.kind, step.number, passages)
+    return source, len(values_set), len(shared_set | values_set)
+
+
+def best_source(
+    statement: str, steps_list: Sequence[Step], kind: str, cited_set: Set[int] = frozenset()
+) -> Source | None:
     """
     Choose the step of one kind that shares most with a statement.
 
@@ -288,42 +393,24 @@ def best_source(statement: str, steps_list: Sequence[Step], kind: str) -> Source
         Steps before it.
     kind : str
         Kind of step to look at.
+    cited_set : Set[int]
+        Numbers of the steps that the statement cites.
 
     Returns
     -------
     source : Source | None
-        The step that shares most values, then most words. Of two equal ones, the later reading
-        of the system but the earlier text.
+        The step that shares most values, then most words. Of two equal ones, a cited step, then
+        the later reading of the system but the earlier text.
     """
-    statement_tokens = tokenize(statement)
-    best_score, best = (0, 0), None
+    best_score, best = (0, 0, False), None
     for step in steps_list:
         if step.kind != kind:
             continue
-        step_tokens = tokenize(step.text)
-        runs_list = shared_runs(statement_tokens, step_tokens)
-        values = sum(
-            token.o_value
-            for first, _, length in runs_list
-            for token in statement_tokens[first : first + length]
-        )
-        score = (values, sum(length for _, _, length in runs_list))
-        if not runs_list or score < best_score or (score == best_score and kind != OBSERVED):
-            continue
-        best_score = score
-        best = Source(
-            kind,
-            step.number,
-            tuple(
-                Passage(
-                    statement_tokens[first].start,
-                    statement_tokens[first + length - 1].end,
-                    step_tokens[position].start,
-                    step_tokens[position + length - 1].end,
-                )
-                for first, position, length in sorted(runs_list)
-            ),
-        )
+        o_cited = step.number in cited_set
+        source, values, words = compare(statement, step, o_cited)
+        score = (values, words, o_cited)
+        if source.passages and (score > best_score or (score == best_score and kind == OBSERVED)):
+            best_score, best = score, source
     return best
 
 
@@ -462,10 +549,25 @@ def find_sources(statement: str, steps_list: Sequence[Step], message: str | None
     Returns
     -------
     finding : Finding
-        Its sources, the numbers that follow from others, the values that occur nowhere, and the
-        silent tools it names. An empty result is no source, because it only repeats the call.
+        Its sources, the steps it cites, the numbers that follow from others, the values that occur
+        nowhere, and the silent tools it names. An empty result is no source, because it only
+        repeats the call.
     """
-    sources_list = [best_source(statement, steps_list, kind) for kind in SOURCE_KINDS_LIST]
+    cited_dict = {step.cited_as.lower(): step for step in steps_list if step.cited_as}
+    cited_list = [
+        compare(statement, cited_dict[key], o_cited=True)[0]
+        for key in dict.fromkeys(token.key for token in tokenize(statement))
+        if key in cited_dict
+    ]
+    cited_set = {source.number for source in cited_list}
+    sources_list = [
+        best_source(statement, steps_list, kind, cited_set) for kind in SOURCE_KINDS_LIST
+    ]
+    found_set = {
+        passage.statement_start
+        for step in cited_dict.values()
+        for passage in compare(statement, step)[0].passages
+    }
     known_set = {
         token.key
         for step in steps_list
@@ -476,10 +578,14 @@ def find_sources(statement: str, steps_list: Sequence[Step], message: str | None
     unknown_dict = {
         token.key: statement[token.start : token.end]
         for token in tokenize(statement)
-        if token.o_digit and token.key not in known_set
+        if token.o_digit
+        and token.key not in known_set
+        and token.key not in cited_dict
+        and token.start not in found_set
     }
     return Finding(
         sources=tuple(source for source in sources_list if source is not None),
+        cited=tuple(cited_list),
         computed=tuple(
             (written, explanations_dict[key])
             for key, written in unknown_dict.items()

@@ -269,7 +269,8 @@ tools that a statement names although none of their calls returned anything.
 The inspector compares text, without a model: two texts match when they share a number, an
 id, or four words in a row. A label therefore shows where the words occur, not that the
 statement is true, and the page does not name the step that went wrong. `examples/runs`
-holds four failed runs:
+holds four failed runs, and `make inspect INCIDENT=<id>` shows an incident of the agent from its
+database, where each citation is compared with the evidence that it names. The examples:
 
 | Run | What the page shows |
 |---|---|
@@ -283,9 +284,9 @@ returned. The other two are copies from public benchmarks under the MIT License,
 [examples/runs/LICENSES.md](examples/runs/LICENSES.md). The recordings are untrusted text: the
 page escapes them, runs only its own script and loads nothing.
 
-Known limits: a reworded statement and a date written in another form find no source, a
-count is reported as "in no earlier step" even when it is right, and it has not been
-measured whether the labels help a reader or mislead one.
+Known limits: a reworded statement finds no source, a count or a computed value is reported as
+"in no earlier step" even when it is right, no run of the current agent with a real model has
+been inspected yet, and it has not been measured whether the labels help a reader or mislead one.
 
 
 ## Security: a finding from auditing my own agent

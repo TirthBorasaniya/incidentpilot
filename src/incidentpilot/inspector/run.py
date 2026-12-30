@@ -23,7 +23,8 @@ class Step:
     One step of a run.
 
     `number` is the position in the recording. `name` is the tool or the speaker, `arguments`
-    the call as text. `cost_text` is what the recording says the step used.
+    the call as text. `cost_text` is what the recording says the step used. `cited_as` is the
+    name by which the agent's statements cite the step, for example "ev-3".
     """
 
     number: int
@@ -32,6 +33,7 @@ class Step:
     text: str
     arguments: str = ""
     cost_text: str = ""
+    cited_as: str = ""
 
 
 @dataclass(frozen=True)

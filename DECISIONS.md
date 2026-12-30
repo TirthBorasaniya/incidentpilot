@@ -209,3 +209,10 @@ Context: agents write "May 17, 2024" and "5:00 PM" where the tool returned `2024
 Decision: a date is a day and a year, a time is a minute on a 24 hour clock and its seconds. Each part has one key for all forms. A day or a minute identifies a passage; a year or the seconds alone do not. "May 17" is therefore found in `2024-05-17`, and of "May 17, 2023" only the year is reported.
 Alternatives: a date library (rejected: the package uses the standard library only, and such parsers also read plain numbers as dates); one key for the whole date (rejected: the short form would need a second rule); guessing the order in 05/06/2024 (rejected: it differs between countries).
 Consequences: a day that the agent worked out, such as the day after a booking, is still in no earlier step, as with any computed value. Times are not converted between time zones.
+
+## D-031: The inspector compares a citation with the evidence that it names
+Status: accepted (2026-12-30)
+Context: the current agent stores statements with evidence ids, and its validator checks only that an id exists. A claim can therefore cite a query that had failed, or a result that says something else.
+Decision: the reader orders the steps by the prompts of the stored model calls, so an evidence item stands before the first call that had it. A step holds the summary that the model was given, not the raw result. Each citation has its own label: match, no match, failed, or returned nothing. In evidence, a number also matches when the statement rounds it or writes a share as a percentage, at the precision that the statement uses.
+Alternatives: treat a citation as the source (rejected: that repeats the check of the validator); search the raw results (rejected: the model never saw them); allow rounded numbers in every run (rejected: a long result has so many numbers that one is close by chance).
+Consequences: "no match" also covers a statement in other words, so it asks for a look and is no error. The reader is tested on incidents that the agent stores with a scripted model; no stored run with a real model exists yet, so how often real statements match is unknown.

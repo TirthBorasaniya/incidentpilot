@@ -78,8 +78,13 @@ webhook log, so alerts that arrived meanwhile are investigated together.
 `src/incidentpilot/inspector` reads a recorded run of any agent and writes one page that shows
 where each statement of the answer comes from. A reader turns the recording into numbered steps
 and says what each can show: a result of this run, a general text, the question, a failed call,
-an empty result. The lookup compares numbers, ids and runs of four words, and only with earlier
-steps. The package imports nothing from the agent.
+an empty result. The lookup compares numbers, ids, dates, times and runs of four words, and only
+with earlier steps. The package imports nothing from the agent.
+
+For an incident of this agent, the reader takes the incident record and its stored model calls. An
+evidence item stands before the first call whose prompt has it, and holds the summary that the
+model was given. The agent's statements name evidence ids, so each citation gets a label of its
+own: whether that evidence has the words or the number, or whether its query had failed.
 
 ## Trust boundaries
 

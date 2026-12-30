@@ -80,9 +80,10 @@ record-demo:
 
 # ============= Inspector =============
 
-# writes the example runs, or RUNS="a.json b.json", as one page to .tmp/inspector.html
+# writes the example runs, RUNS="a.json b.json", or INCIDENT=<id> from data/agent/incidents.db as
+# one page to .tmp/inspector.html
 inspect:
-	$(RUN) python scripts/inspect_run.py $(RUNS)
+	$(RUN) python scripts/inspect_run.py $(if $(INCIDENT),--incident $(INCIDENT)) $(RUNS)
 
 # ============= MCP =============
 

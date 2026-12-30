@@ -35,6 +35,12 @@ SHORT_CHARS = 300
 HIDDEN_PATTERN = re.compile(
     "[\x00-\x08\x0b-\x1f\x7f-\x9f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]"
 )
+# a citation of evidence that holds no result
+CITED_TEXTS_DICT = {ERROR: ", which failed", EMPTY: ", which returned nothing"}
+CITED_LEGEND = (
+    '<li><span class="label observed">Cites step 3: match</span> the evidence that the agent names '
+    "has the words, or the number, which may be rounded</li>"
+)
 KIND_LABELS_DICT = {
     OBSERVED: "seen in this run",
     ERROR: "failed",
@@ -184,10 +190,23 @@ class RunPage:
         """
         labels_list = []
         targets_list: list[tuple[int, list[int]]] = []
-        o_seen = any(source.kind == OBSERVED for source in finding.sources)
+        cited_set = {source.number for source in finding.cited}
+        for source in finding.cited:
+            passages_list = self.add_passages(source)
+            targets_list.append((source.number, passages_list))
+            held = f": {'match' if passages_list else 'no match'}"
+            text = f"Cites step {source.number}{CITED_TEXTS_DICT.get(source.kind, held)}"
+            css_class = source.kind if passages_list or source.kind == ERROR else "plain"
+            labels_list.append(
+                self.button(text, f"label {css_class}", source.number, passages_list)
+            )
+        o_seen = any(
+            source.kind == OBSERVED and source.passages
+            for source in (*finding.sources, *finding.cited)
+        )
         o_first = True
         for source in finding.sources:
-            if o_seen and source.kind == QUESTION:
+            if source.number in cited_set or (o_seen and source.kind == QUESTION):
                 continue
             passages_list = self.add_passages(source)
             targets_list.append((source.number, passages_list))
@@ -218,7 +237,7 @@ class RunPage:
             targets_list.append((tool.numbers[0], []))
         if not targets_list:
             return labels_list, "", []
-        number, first_list = targets_list[0]
+        number, first_list = next((item for item in targets_list if item[1]), targets_list[0])
         marks = " ".join(str(passage) for passage in first_list)
         target = f'data-step="{self.step_id(number)}" data-passages="{marks}"'
         return labels_list, target, [mark for _, marks_list in targets_list for mark in marks_list]
@@ -253,7 +272,11 @@ class RunPage:
                 items_list.append(f"<li><p>{visible(statement.text)}</p></li>")
                 continue
             finding = find_sources(statement.text, self.run.steps[:index], step.text)
-            used_set |= {source.number for source in finding.sources if source.kind == OBSERVED}
+            used_set |= {
+                source.number
+                for source in (*finding.sources, *finding.cited)
+                if source.kind == OBSERVED
+            }
             labels_list, target, passages_list = self.labels(finding)
             shared_list = [(number, self.passages_dict[number]) for number in passages_list]
             text = mark_passages(
@@ -291,7 +314,9 @@ class RunPage:
         preview = " ".join(step.text.split())[:PREVIEW_CHARS]
         call = f'<p class="call">{visible(step.arguments)}</p>' if step.arguments else ""
         cost = f"<small>{visible(step.cost_text)}</small>" if step.cost_text else ""
-        name = "" if step.name == labels_dict[step.kind] else f"<b>{visible(step.name)}</b> "
+        shown_name = "" if step.name == labels_dict[step.kind] else step.name
+        full_name = f"{step.cited_as} {shown_name}".strip()
+        name = f"<b>{visible(full_name)}</b> " if full_name else ""
         shared_list = [
             (number, self.passages_dict[number])
             for number in self.step_passages_dict.get(step.number, [])
@@ -347,8 +372,7 @@ class RunPage:
             + "\n".join(messages_list)
             + '\n</div>\n<div class="had">\n<h3>What it had to go on</h3>\n'
             + (
-                '<div class="unused"><p>Seen, but no statement has its words:</p>'
-                f"<p>{unused}</p></div>\n"
+                f'<div class="unused"><p>Seen, but in no statement:</p><p>{unused}</p></div>\n'
                 if unused
                 else ""
             )
@@ -388,13 +412,16 @@ def render_page(runs_list: Sequence[Run]) -> str:
         f"default-src 'none'; style-src {hash_source(style)}; script-src {hash_source(script)}; "
         "base-uri 'none'; form-action 'none'"
     )
+    o_cites = any(step.cited_as for run in runs_list for step in run.steps)
+    intro = (ASSETS_DIR / "intro.html").read_text(encoding="utf-8")
+    intro = intro.replace("<!-- cites -->\n", f"{CITED_LEGEND}\n" if o_cites else "")
     return (
         '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
         f'<meta http-equiv="Content-Security-Policy" content="{policy}">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
         "<title>Where does each statement come from?</title>\n"
         f"<style>{style}</style>\n</head>\n<body>\n"
-        + (ASSETS_DIR / "intro.html").read_text(encoding="utf-8").replace("<!-- runs -->", links)
+        + intro.replace("<!-- runs -->", links)
         + f"<main>\n{sections}\n</main>\n"
         '<button type="button" id="back" hidden>Back to the statement</button>\n'
         '<p id="said" role="status" class="hidden"></p>\n'
