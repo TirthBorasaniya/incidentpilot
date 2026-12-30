@@ -37,5 +37,5 @@ jobs:
       - name: Unit tests
         run: uv run --frozen pytest -q
 
-      - name: README results blocks
+      - name: Results blocks
         run: uv run --frozen python scripts/render_results.py --check

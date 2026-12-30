@@ -1,6 +1,5 @@
-"""Nodes 4 to 6: hypothesize from the evidence summary, retrieve runbooks and past incidents
-with a query built from evidence and hypotheses (not the alert name), and test the
-hypotheses with targeted queries."""
+"""Nodes 4 to 6: hypothesize from the evidence summary, retrieve runbooks with a query built from
+evidence and hypotheses (not the alert name), and test the hypotheses with targeted queries."""
 
 import json
 import logging

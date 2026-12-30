@@ -26,7 +26,7 @@ Status: accepted (2026-11-04)
 Context: remediation on Compose needs the Docker socket, which is broad authority, and the agent also reads untrusted alert text.
 Decision: the socket is mounted only into the executor process. The agent calls it over HTTP with a shared token, the executor re-validates the action and its parameters against the allowlist whatever the model produced, restricts containers by an explicit name pattern, and writes an audit row before and after every action. Scaling runs `docker compose` with a fixed argument list and no shell.
 Alternatives: give the agent the socket (rejected: a compromised prompt would hold it); a shell-based scale command (rejected: argument injection).
-Consequences: one more service to run. The socket itself is still unrestricted, which the README lists as a limitation.
+Consequences: one more service to run. The socket itself is still unrestricted, which docs/agent.md lists as a limitation.
 
 ## D-005: The webhook secret travels as a bearer token
 Status: accepted (2026-11-04)
@@ -140,12 +140,12 @@ Decision: `FeatureStalenessHigh` fires above 120 seconds, four missed refreshes.
 Alternatives: production-scale durations (rejected: an incident would take tens of minutes).
 Consequences: the thresholds are tuned to the sandbox and say nothing about a production system.
 
-## D-021: Results are generated and the README fills only from existing files
+## D-021: Results are generated and the documents fill only from existing files
 Status: accepted (2026-11-04)
 Context: a table written by hand can drift from the data, and a table with no data is a placeholder.
-Decision: every evaluation writes one JSON artifact with the commit, the configuration hash and the environment. `make results` renders those files into marked README blocks, fills a block only when its file exists, and the CI check passes when none exist. The committed README holds empty markers that render nothing.
+Decision: every evaluation writes one JSON artifact with the commit, the configuration hash and the environment. `make results` renders those files into marked blocks of docs/evaluation.md, fills a block only when its file exists, and the CI check passes when none exist. The committed document holds empty markers that render nothing.
 Alternatives: hand-maintained tables (rejected: they can be wrong); committing placeholder tables (rejected: they would state something that has not been measured).
-Consequences: the README shows no numbers until an evaluation has run and its results have been committed with the code that produced them.
+Consequences: the documents show no numbers until an evaluation has run and its results have been committed with the code that produced them.
 
 ## D-022: An approved action runs at most once
 Status: accepted (2026-12-30)

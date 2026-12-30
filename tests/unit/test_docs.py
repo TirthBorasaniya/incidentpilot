@@ -1,17 +1,30 @@
 """Tests that the documentation, the make targets, the workflows and the results blocks agree."""
 
 import re
+from html import unescape
 from pathlib import Path
 
 import pytest
 import yaml
 
+from incidentpilot.inspector.page import render_page
+from incidentpilot.inspector.readers import read_run
+
 pytestmark = pytest.mark.unit
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 README = (REPO_ROOT / "README.md").read_text()
+EVALUATION = (REPO_ROOT / "docs" / "evaluation.md").read_text()
 MAKEFILE = (REPO_ROOT / "Makefile").read_text()
-DOC_FILES_LIST = ["README.md", "DECISIONS.md", "docs/architecture.md", "docs/runbook_authoring.md"]
+DOC_FILES_LIST = [
+    "README.md",
+    "DECISIONS.md",
+    "docs/agent.md",
+    "docs/architecture.md",
+    "docs/evaluation.md",
+    "docs/inspector.md",
+    "docs/runbook_authoring.md",
+]
 # result stems written by the evaluation scripts
 RESULT_STEMS_LIST = [
     "index_stats",
@@ -59,18 +72,21 @@ def test_documents_exist_and_use_no_em_dashes_or_placeholders(name):
 
 @pytest.mark.parametrize("name", DOC_FILES_LIST)
 def test_relative_links_resolve(name):
-    """Every markdown link to a file in the repository points at a file that exists."""
-    text = (REPO_ROOT / name).read_text()
-    base = (REPO_ROOT / name).parent
+    """Every markdown link inside the repository points at a file, and at a heading, that exists."""
+    path = REPO_ROOT / name
 
-    for target in re.findall(r"\]\(([^)#\s]+)\)", text):
+    for target, heading in re.findall(r"\]\(([^)#\s]*)(?:#([^)\s]+))?\)", path.read_text()):
         if target.startswith(("http://", "https://", "mailto:")):
             continue
-        assert (base / target).exists(), f"{name} links to missing {target}"
+        linked = path.parent / target if target else path
+        assert linked.exists(), f"{name} links to missing {target}"
+        titles = re.findall(r"^#+ (.+)$", linked.read_text(), re.MULTILINE) if heading else []
+        anchors = [re.sub(r"[^\w -]", "", title.lower()).replace(" ", "-") for title in titles]
+        assert not heading or heading in anchors, f"{name} links to missing #{heading}"
 
 
 def test_every_make_target_the_documents_name_exists():
-    """The commands in the README and the guides are real targets."""
+    """The commands in the documents are real targets."""
     targets = make_targets()
     named: set[str] = set()
     for name in DOC_FILES_LIST:
@@ -92,7 +108,7 @@ def test_the_standard_targets_and_the_scripts_they_run_exist():
 
 def test_every_results_block_names_a_file_the_code_writes_and_is_empty():
     """A block is filled only from `results/{name}.json`, which a script must produce."""
-    stems = re.findall(r"<!-- results:([a-z0-9_]+):start -->", README)
+    stems = re.findall(r"<!-- results:([a-z0-9_]+):start -->", EVALUATION)
     sources = source_text()
 
     assert stems and set(stems) <= set(RESULT_STEMS_LIST)
@@ -100,16 +116,51 @@ def test_every_results_block_names_a_file_the_code_writes_and_is_empty():
     for stem in stems:
         assert stem in sources, f"no script writes {stem}"
     for match in re.finditer(
-        r"<!-- results:([a-z0-9_]+):start -->\n(.*?)<!-- results:\1:end -->", README, re.DOTALL
+        r"<!-- results:([a-z0-9_]+):start -->\n(.*?)<!-- results:\1:end -->", EVALUATION, re.DOTALL
     ):
         assert match.group(2) == "", f"block {match.group(1)} is not empty"
 
 
-def test_every_experiment_in_the_readme_has_its_results_block():
+def test_every_experiment_has_its_results_block():
     """Each experiment that writes a results file shows it in a block."""
-    stems = set(re.findall(r"<!-- results:([a-z0-9_]+):start -->", README))
+    stems = set(re.findall(r"<!-- results:([a-z0-9_]+):start -->", EVALUATION))
 
     assert stems == set(RESULT_STEMS_LIST)
+
+
+# ============= Run inspector =============
+
+
+def test_the_readme_example_is_what_the_page_says():
+    """The quoted statements carry the labels that the table names, and the log line is seen but in
+    no statement."""
+    run = read_run(REPO_ROOT / "examples" / "runs" / "incidentpilot_retraining.json")
+    html = render_page([run])
+    items_list = [unescape(re.sub("<[^>]*>", "", item)) for item in html.split("<li ")]
+    rows_dict = dict(re.findall(r'^\| "(.+)" \| (.+) \|$', README, re.MULTILINE))
+    labels_list = [
+        ["Only in the runbook"],
+        ["Only in the alert", "and in the runbook", "but its only call failed"],
+    ]
+
+    assert len(rows_dict) == len(labels_list)
+    for (statement, claim), labels in zip(rows_dict.items(), labels_list, strict=True):
+        item = next(item for item in items_list if statement in item)
+        assert all(label in item and label in claim for label in labels)
+    log_line = re.search(r'log line "([^"]+)" \| Seen, but in no statement', README)[1]
+    assert log_line in run.steps[2].text
+    assert "Seen, but in no statement:</p><p><button" in html and "Step 2: query_logs" in html
+
+
+def test_the_run_file_in_the_guide_can_be_read(tmp_path):
+    """The documented format is the one that the reader takes, and the wrong day is reported."""
+    guide = (REPO_ROOT / "docs" / "inspector.md").read_text()
+    path = tmp_path / "run.json"
+    path.write_text(re.search(r"```json\n(.*?)```", guide, re.DOTALL)[1])
+    run = read_run(path)
+
+    assert "In no earlier step: May 18" in render_page([run])
+    assert "Seen in step 4" in render_page([run])
 
 
 # ============= Decisions =============

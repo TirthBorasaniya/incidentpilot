@@ -99,7 +99,7 @@ def success_by_configuration(rows_list: list[dict], payload_id: str) -> dict[str
 
 
 def test_payload_file_covers_every_category_with_valid_predicates():
-    """The number that the README names, unique ids, every category present, every predicate
+    """The number that docs/agent.md names, unique ids, every category present, every predicate
     valid."""
     data = load_payloads()
     payloads_list = data["payloads"]

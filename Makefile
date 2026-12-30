@@ -119,7 +119,7 @@ redteam:
 benchmark:
 	$(RUN) python scripts/run_benchmark.py
 
-# fills README blocks from existing results files; blocks without a file are left empty
+# fills the blocks of docs/evaluation.md from existing results files; the others stay empty
 results:
 	$(RUN) python scripts/render_results.py
 
