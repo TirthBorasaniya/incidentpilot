@@ -121,22 +121,6 @@ templates:
     type: instant
     description: seconds since the drift monitor last ran
     expr: time() - max(sandbox_drift_last_run_timestamp_seconds)
-  pod_restarts:
-    type: instant
-    description: container restarts in namespace sandbox over the last 10 minutes
-    expr: sum by (pod, container) (increase(kube_pod_container_status_restarts_total{namespace="sandbox"}[10m]))
-  pod_last_terminated:
-    type: instant
-    description: last termination reason per container
-    expr: kube_pod_container_status_last_terminated_reason{namespace="sandbox"} == 1
-  pod_waiting:
-    type: instant
-    description: containers waiting, with reason
-    expr: kube_pod_container_status_waiting_reason{namespace="sandbox"} == 1
-  deployment_replicas:
-    type: instant
-    description: available versus desired replicas per deployment
-    expr: kube_deployment_status_replicas_available{namespace="sandbox"} / kube_deployment_spec_replicas{namespace="sandbox"}
   legacy_latency:
     type: instant
     description: Pushgateway profile p99 latency
@@ -185,15 +169,6 @@ alerts:
   DriftMonitorStale:
     templates: [drift_monitor_age, redis_up]
     log_services: [drift-monitor]
-  PodCrashLooping:
-    templates: [pod_restarts, pod_waiting, pod_last_terminated, deployment_replicas]
-    log_services: [feature-worker, model-server]
-  PodOOMKilled:
-    templates: [pod_last_terminated, pod_restarts, memory_ratio, deployment_replicas]
-    log_services: [model-server]
-  DeploymentReplicasMismatch:
-    templates: [deployment_replicas, pod_waiting, pod_restarts]
-    log_services: [model-server, feature-worker]
 
 # Pushgateway profile alerts (baseline only)
 pushgateway_alerts:

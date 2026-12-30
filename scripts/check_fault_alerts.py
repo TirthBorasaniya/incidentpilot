@@ -1,8 +1,7 @@
 """Acceptance check: inject each catalog fault with a mid-range magnitude and
 measure whether, and how fast, its expected alerts fire. Writes
-results/sandbox_fault_alerts.json."""
+results/sandbox_fault_alerts_compose.json."""
 
-import argparse
 import time
 from datetime import UTC, datetime
 
@@ -32,9 +31,6 @@ def midpoint_params(magnitude_dict: dict) -> dict:
 
 if __name__ == "__main__":
     load_dotenv()
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--backend", default="compose", choices=["compose", "kubernetes"])
-    args = parser.parse_args()
 
     live_dict = load_config("eval/live.yaml")
     catalog_dict = load_fault_catalog()
@@ -42,16 +38,13 @@ if __name__ == "__main__":
     rows_list = []
 
     for fault_id, fault_dict in catalog_dict["faults"].items():
-        backend_name = "kubernetes" if args.backend == "kubernetes" else "compose"
-        if backend_name not in fault_dict["backends"]:
-            continue
         harness.clear()
         harness.wait_until_quiet()
         injected = time.monotonic()
         harness.http.post(
             f"{harness.config.injector_url}/inject",
             json={
-                "incident_id": f"alertcheck-{args.backend}-{fault_id}",
+                "incident_id": f"alertcheck-{fault_id}",
                 "fault_id": fault_id,
                 "split": "acceptance",
                 "seed": 0,
@@ -84,7 +77,7 @@ if __name__ == "__main__":
         print(rows_list[-1])
 
     write_results(
-        f"sandbox_fault_alerts_{args.backend}",
+        "sandbox_fault_alerts_compose",
         {
             "faults_checked": len(rows_list),
             "faults_with_all_alerts": sum(1 for row in rows_list if row["all_fired"]),

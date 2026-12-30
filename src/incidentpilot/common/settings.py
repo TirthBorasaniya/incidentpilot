@@ -39,7 +39,7 @@ class Settings(BaseSettings):
     langfuse_host: str = "https://cloud.langfuse.com"
 
     # ============= Backends =============
-    profile: str = Field(default="sandbox", description="pushgateway, sandbox, or kubernetes")
+    profile: str = Field(default="sandbox", description="pushgateway or sandbox")
     prometheus_url: str = "http://localhost:9090"
     qdrant_url: str = "http://localhost:6333"
     qdrant_collection: str = "runbooks"
@@ -57,7 +57,6 @@ class Settings(BaseSettings):
     model_server_admin_url: str = "http://localhost:8080"
     model_server_admin_token: SecretStr | None = None
     redis_url: str = "redis://localhost:6379/0"
-    kube_namespace: str = "sandbox"
 
     # ============= API security =============
     webhook_token: SecretStr | None = None

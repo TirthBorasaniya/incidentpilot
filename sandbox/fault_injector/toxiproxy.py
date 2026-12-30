@@ -1,4 +1,4 @@
-"""Toxiproxy HTTP calls shared by the Compose and Kubernetes fault backends."""
+"""Toxiproxy HTTP calls of the fault backend."""
 
 import httpx
 

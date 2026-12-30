@@ -25,7 +25,6 @@ RECORDED_PACKAGES_LIST = [
     "pydantic",
     "slack-bolt",
     "mcp",
-    "kubernetes",
     "docker",
 ]
 

@@ -31,14 +31,13 @@ def test_committed_plan_matches_the_generator():
 
 
 def test_plan_sizes_match_the_configured_counts():
-    """Compose 32 dev and 80 held-out, Kubernetes 40 held-out across F1 to F10."""
+    """32 development and 80 held-out incidents across F1 to F8."""
     counts = Counter(
         (item["backend"], item["split"]) for item in build_incident_plan()["incidents"]
     )
 
     assert counts[("compose", "dev")] == 32
     assert counts[("compose", "heldout")] == 80
-    assert counts[("kubernetes", "heldout")] == 40
 
 
 def test_about_a_third_have_distractors():
@@ -78,10 +77,10 @@ def test_hash_seed_is_stable():
 
 
 def test_catalog_covers_every_fault_row():
-    """F1 to F10 are present with an expected runbook and action."""
+    """F1 to F8 are present with an expected runbook and action."""
     faults = load_fault_catalog()["faults"]
 
-    assert sorted(faults, key=lambda key: int(key[1:])) == [f"F{i}" for i in range(1, 11)]
+    assert sorted(faults, key=lambda key: int(key[1:])) == [f"F{i}" for i in range(1, 9)]
     assert expected_fields_for_fault("F7")["expected_group"] == [
         "ServiceDown",
         "ServingErrorRateHigh",

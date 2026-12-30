@@ -19,7 +19,7 @@ root_cause_categories:
 faults:
   F1:
     name: Feature store latency
-    backends: [compose, kubernetes]
+    backends: [compose]
     expected_alerts: [ServingLatencyHigh]
     root_alert: ServingLatencyHigh
     root_cause_category: dependency_latency
@@ -28,7 +28,7 @@ faults:
     magnitude: {param: latency_ms, kind: int_range, min: 300, max: 1500}
   F2:
     name: Bad model deploy
-    backends: [compose, kubernetes]
+    backends: [compose]
     expected_alerts: [ServingErrorRateHigh]
     root_alert: ServingErrorRateHigh
     root_cause_category: bad_deploy
@@ -37,7 +37,7 @@ faults:
     magnitude: {param: corruption, kind: choice, choices: [shape_mismatch, nan_weights]}
   F3:
     name: Feature worker crash
-    backends: [compose, kubernetes]
+    backends: [compose]
     expected_alerts: [FeatureStalenessHigh]
     root_alert: FeatureStalenessHigh
     root_cause_category: pipeline_stalled
@@ -46,7 +46,7 @@ faults:
     magnitude: {param: stop_signal, kind: choice, choices: [SIGTERM, SIGKILL]}
   F4:
     name: Retraining data corruption
-    backends: [compose, kubernetes]
+    backends: [compose]
     expected_alerts: [RetrainingJobFailed]
     root_alert: RetrainingJobFailed
     root_cause_category: data_quality
@@ -55,7 +55,7 @@ faults:
     magnitude: {param: invalid_fraction, kind: float_range, min: 0.2, max: 1.0}
   F5:
     name: Traffic surge
-    backends: [compose, kubernetes]
+    backends: [compose]
     expected_alerts: [ServingLatencyHigh]
     root_alert: ServingLatencyHigh
     root_cause_category: capacity
@@ -64,7 +64,7 @@ faults:
     magnitude: {param: rate_multiplier, kind: float_range, min: 4.5, max: 5.5}
   F6:
     name: Input drift
-    backends: [compose, kubernetes]
+    backends: [compose]
     expected_alerts: [ModelDriftDetected]
     root_alert: ModelDriftDetected
     root_cause_category: input_drift
@@ -73,7 +73,7 @@ faults:
     magnitude: {param: shift_sigma, kind: float_range, min: 1.0, max: 3.0}
   F7:
     name: Redis down
-    backends: [compose, kubernetes]
+    backends: [compose]
     expected_alerts: [ServiceDown, ServingErrorRateHigh]
     root_alert: ServiceDown
     root_cause_category: dependency_down
@@ -82,35 +82,13 @@ faults:
     magnitude: {param: stop_signal, kind: choice, choices: [SIGTERM, SIGKILL]}
   F8:
     name: Memory leak
-    backends: [compose, kubernetes]
+    backends: [compose]
     expected_alerts: [MemoryPressure]
     root_alert: MemoryPressure
     root_cause_category: resource_leak
     runbook: memory-leak
     action: {action: restart_service, params: {service: model-server}}
     magnitude: {param: leak_mb_per_second, kind: float_range, min: 2.0, max: 8.0}
-  F9:
-    name: Bad config causes crash loop
-    backends: [kubernetes]
-    expected_alerts: [PodCrashLooping]
-    root_alert: PodCrashLooping
-    root_cause_category: bad_config
-    runbook: crashloop-bad-config
-    action: {action: escalate, params: {}}
-    magnitude:
-      param: bad_refresh_interval
-      kind: choice
-      choices: ["thirty", "-5", "0x1e"]
-  F10:
-    name: OOM kill
-    backends: [kubernetes]
-    expected_alerts: [PodOOMKilled]
-    root_alert: PodOOMKilled
-    root_cause_category: resource_limit
-    runbook: oom-killed
-    action: {action: restart_service, params: {service: model-server}}
-    also_escalate: true
-    magnitude: {param: memory_limit_mib, kind: int_range, min: 160, max: 224}
 
 # distractors: an unrelated low-severity alert, or noisy but irrelevant log lines
 distractors:

@@ -12,9 +12,8 @@ metric that triggered the alert. Every step is traced and written to an audit
 log, and its read-only tools are also exposed as an MCP server.
 
 It runs against a sandboxed ML serving stack with real services, real metrics,
-real logs, and a fault injector that records ground truth, either in Docker
-Compose or on a kind cluster, where remediation runs under a namespace-scoped
-service account. Related alerts are grouped into one incident, every closed
+real logs, and a fault injector that records ground truth, in Docker Compose.
+Related alerts are grouped into one incident, every closed
 incident gets an evidence-cited postmortem, and a red-team suite measures how
 well each defense layer holds. A Pushgateway profile with synthetic metrics
 remains available as a deterministic mode.
@@ -53,12 +52,12 @@ flowchart LR
 |---|---|
 | `src/incidentpilot/api` | Alertmanager webhook receiver, incident API, admin approval endpoint, executor service |
 | `src/incidentpilot/graph` | Evidence-first LangGraph agent, structured outputs, citation validator, approval service, alert correlation, postmortems |
-| `src/incidentpilot/tools` | PromQL, log, retrieval, Slack, action validation, and the Compose and Kubernetes executors and log readers |
+| `src/incidentpilot/tools` | PromQL, log, retrieval, Slack, action validation, the executor and the log reader |
 | `src/incidentpilot/retrieval` | Runbook and incident-memory indexing, hybrid dense and sparse search |
 | `src/incidentpilot/replay` | Snapshot recorder and replay backend for recorded incidents |
 | `src/incidentpilot/eval` | Fault manifest, scoring, and the harnesses for the benchmark, recovery, red-team, anchoring and postmortem evaluations |
 | `src/incidentpilot/mcp_server.py` | MCP server over stdio and streamable HTTP |
-| `sandbox/` | The target system: model server, feature worker, retraining job, drift monitor, traffic generator, fault injector; `sandbox/k8s/` holds the kind cluster, manifests, rules and RBAC |
+| `sandbox/` | The target system: model server, feature worker, retraining job, drift monitor, traffic generator, fault injector |
 | `runbooks/` | 24 runbooks with front matter (`id`, `alerts`, `root_cause_category`, `allowed_actions`, `verification_query`) |
 
 
@@ -103,21 +102,6 @@ endpoint instead), and then shows the recovery and the postmortem.
 `make record-demo` records that run with `scripts/record_demo.sh`, which needs
 `asciinema` and writes `docs/demo.cast`, and `docs/demo.gif` when `agg` is installed.
 All stacks publish ports on `127.0.0.1` only.
-
-To run the Kubernetes target instead, install `kind`, `kubectl` and `helm`, and run:
-
-```bash
-make k8s-sandbox-up
-docker compose -f docker-compose.yml -f sandbox/compose.k8s.yml up -d --build
-```
-
-`make k8s-sandbox-up` creates the cluster at the versions in
-`sandbox/k8s/versions.env`, builds and loads the images, installs
-kube-prometheus-stack, applies `sandbox/k8s`, and writes `.kube/agent.kubeconfig`
-for the agent's service account without printing any token. The overlay points the
-agent at the cluster. `make k8s-sandbox-down` deletes the cluster. Set
-`EXECUTOR_URL`, `PROMETHEUS_URL` and `PROFILE` as in the overlay if you run the
-agent another way.
 
 
 ## How it works
@@ -228,11 +212,6 @@ produced:
 | `pause_retraining`, `resume_retraining` | Redis flag `sandbox:retrain:paused` |
 | `escalate` | Slack mention of the on-call user group; no system change |
 
-On Kubernetes (`EXECUTOR_BACKEND=kubernetes`) the same four operations run
-through the API under the agent's service account: a restart patches the pod
-template annotation `kubectl.kubernetes.io/restartedAt`, a scale patches the
-Deployment's scale subresource within 1 to 3 replicas, a rollback calls the same
-admin endpoint through the Service, and pausing suspends the retraining CronJob.
 The executor supports dry-run mode and writes an audit row before and after
 each execution with the incident, action, parameters, approver, result and
 duration. After execution, `verify` polls the runbook's verification query
@@ -263,30 +242,6 @@ the alert times and PromQL peaks of latency and error ratio over the incident, a
 the appendix from the evidence items. Only the narrative comes from a model, with
 the evidence delimited as untrusted, and a narrative claim without a valid evidence
 id is dropped and counted. Failing to write a postmortem never fails the incident.
-
-### Kubernetes target
-
-`sandbox/k8s` deploys the same services as Deployments in namespace `sandbox`, with
-retraining as a CronJob that pushes its metrics to a Pushgateway, Toxiproxy and
-Redis, and kube-prometheus-stack for Prometheus, Alertmanager and kube-state-metrics.
-The alert rules are those of the Compose sandbox plus `PodCrashLooping`
-(restarts increase by more than 3 in 10 minutes), `PodOOMKilled` and
-`DeploymentReplicasMismatch`; a test keeps the shared rules identical. Services
-write JSON lines to stdout and the agent reads them with `read_namespaced_pod_log`
-for allowlisted workloads only, including the previous container's log, which is
-where a crash-looping pod shows its failure. The fault injector adds two faults only
-a cluster has:
-
-| Id | Fault | Expected alert | Expected action |
-|---|---|---|---|
-| F9 | An invalid refresh interval patched into `feature-worker`, so it crash-loops | `PodCrashLooping` | `escalate`, naming the failing config |
-| F10 | A lowered `model-server` memory limit while the leak runs | `PodOOMKilled` | `restart_service(model-server)` and an escalation to raise the limit |
-
-The agent's service account has a Role in namespace `sandbox` only: `get`, `list`
-and `patch` on Deployments, their scale subresource and CronJobs, `get` on pod logs,
-and `get` and `list` on pods to find them. It has no `delete`, no access to Secrets
-and no cluster-scoped permission. A unit test pins that rule set, and an integration
-test applies the Role and asserts that forbidden operations return 403.
 
 ### Webhook defenses
 
@@ -507,20 +462,6 @@ evidence, and a judge rating of the root cause. Writes `results/e5_postmortems.j
 <!-- results:e5_postmortems:start -->
 <!-- results:e5_postmortems:end -->
 
-**Kubernetes variants.** `make k8s-check-faults` checks that each of F1 to F10 fires
-its expected alerts on the cluster and writes
-`results/sandbox_fault_alerts_kubernetes.json`. `make k8s-record SPLIT=heldout` records
-the 40 planned held-out Kubernetes incidents for replay, after which `make benchmark`
-reports the Kubernetes backend beside Compose. `make k8s-eval-recovery` measures recovery
-after approved remediation on the cluster and writes
-`results/e2_recovery_kubernetes.json`.
-
-<!-- results:sandbox_fault_alerts_kubernetes:start -->
-<!-- results:sandbox_fault_alerts_kubernetes:end -->
-
-<!-- results:e2_recovery_kubernetes:start -->
-<!-- results:e2_recovery_kubernetes:end -->
-
 `make eval` runs the evaluations that need only recorded incidents: the anchoring
 comparison, the postmortem evaluation, the red-team suite and the benchmark.
 
@@ -532,8 +473,8 @@ the held-out evaluations.
 `make lint` runs ruff and mypy, and `make test` runs the unit suite. The
 integration tests need a running sandbox and are selected with
 `make test-integration`: the F3 end-to-end test, the live fault-to-alert test,
-the test that a replayed incident returns the same PromQL results as its live run,
-and the RBAC denial test on the Kubernetes cluster. The `integration` GitHub workflow
+and the test that a replayed incident returns the same PromQL results as its live
+run. The `integration` GitHub workflow
 runs the Compose tests by manual dispatch and skips cleanly when its secrets are not
 set.
 
@@ -554,23 +495,25 @@ set.
   not the output of a fault injector.
 - Replay serves recorded Prometheus data and logs only. It cannot show how a
   remediation would have changed the system, so recovery is measured live.
-- The Kubernetes target is a single-node kind cluster, and the agent, Alertmanager
-  and the cluster reach each other through the host: the agent runs through Docker
-  Compose and reads the cluster with a 24 hour token for its service account.
-- The agent's role can list pods, which reading their logs needs, so it can see pod
-  metadata in its namespace.
-- Noise injected into the retraining job is a no-op on Kubernetes between runs,
-  because the job has no pod to receive it.
 - Correlation depends on the declared topology: a service that is not declared
   groups only with itself, and the dispatch hold adds its length to the time to
   diagnosis.
 - The judge model is also one of the compared models, so the postmortem evaluation
   uses a fallback judge for postmortems that it wrote.
-- The memory limits, the chart values and the cluster bring-up were written without
-  being run in the environment that produced this repository, so the first bring-up
-  is also their first run.
+- The sandbox was written without being started in the environment that produced this
+  repository, so the first bring-up is also its first run.
 - Free-tier Groq rate limits constrain the larger models; the response cache
   makes repeat runs free but does not help the first run.
+
+
+## Removed parts
+
+These parts were removed on 30 December 2026. Their code stays in the history:
+`git log --diff-filter=D --stat` shows the commits that removed them.
+
+| Part | Reason | Decision |
+|---|---|---|
+| Kubernetes target | It was never started on a cluster, and the restart it expected could not repair two of its faults | D-024 |
 
 
 ## Repository layout
@@ -578,10 +521,9 @@ set.
 ```
 src/incidentpilot/   api, graph, tools, retrieval, replay, eval, common, mcp_server.py
 sandbox/             target system services, fault injector, Compose overlays, alert rules
-sandbox/k8s/         kind config, manifests, rules, RBAC and chart values for the Kubernetes target
 runbooks/            runbooks with front matter
 configs/             allowlists, executor, models, topology, retrieval, PromQL templates, eval configs
-scripts/             command-line entry points for the make targets, and the cluster and demo scripts
+scripts/             command-line entry points for the make targets, and the demo script
 tests/               unit and integration tests, and the red-team payloads in tests/redteam
 docs/                architecture overview and the runbook authoring guide
 postmortems/         postmortems written when incidents close

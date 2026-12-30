@@ -11,10 +11,6 @@ backends:
     faults: [F1, F2, F3, F4, F5, F6, F7, F8]
     dev_per_fault: 4
     heldout_per_fault: 10
-  kubernetes:
-    faults: [F1, F2, F3, F4, F5, F6, F7, F8, F9, F10]
-    dev_per_fault: 0
-    heldout_per_fault: 4
   pushgateway:
     scenarios: [serving_latency_spike, drift_detected, retraining_failure, feature_staleness,
                 retraining_checkpoint_missing, retraining_loss_divergence, feature_ttl_exceeded,

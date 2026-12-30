@@ -13,7 +13,7 @@ from incidentpilot.eval.live_setup import build_harness
 if __name__ == "__main__":
     load_dotenv()
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--fault", default="F3", help="catalog fault to inject, F1 to F10")
+    parser.add_argument("--fault", default="F3", help="catalog fault to inject, F1 to F8")
     parser.add_argument(
         "--auto-approve",
         action="store_true",

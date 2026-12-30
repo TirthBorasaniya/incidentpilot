@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from sandbox.common.env import env_int, env_str
 from sandbox.common.jsonlog import ServiceLogger
-from sandbox.fault_injector.faults import FaultBackend, FaultInjector
+from sandbox.fault_injector.faults import FaultInjector
 
 # ============= Configuration =============
 
@@ -30,27 +30,20 @@ class InjectRequest(BaseModel):
 
 
 def build_injector() -> FaultInjector:
-    """Construct the injector for the configured backend."""
-    backend_name = env_str("INJECTOR_BACKEND", "compose")
-    backend: FaultBackend
+    """Construct the injector over the Compose sandbox."""
+    from sandbox.fault_injector.compose_backend import ComposeFaultBackend
+
+    backend = ComposeFaultBackend(
+        project=env_str("COMPOSE_PROJECT_NAME", "incidentpilot"),
+        toxiproxy_url=env_str("TOXIPROXY_URL", "http://toxiproxy:8474"),
+        redis_url=env_str("REDIS_URL", "redis://redis:6379/0"),
+        registry_dir=env_str("MODEL_REGISTRY_DIR", "/models"),
+        training_dir=env_str("TRAINING_DATA_DIR", "/data/training"),
+        log_dir=env_str("SANDBOX_LOG_DIR", "/var/log/sandbox"),
+        admin_token=env_str("MODEL_SERVER_ADMIN_TOKEN", ""),
+    )
     manifest_path = Path(env_str("FAULT_MANIFEST_PATH", "/faults/faults.jsonl"))
-    if backend_name == "kubernetes":
-        from sandbox.fault_injector.k8s_backend import KubernetesFaultBackend
-
-        backend = KubernetesFaultBackend.from_env()
-    else:
-        from sandbox.fault_injector.compose_backend import ComposeFaultBackend
-
-        backend = ComposeFaultBackend(
-            project=env_str("COMPOSE_PROJECT_NAME", "incidentpilot"),
-            toxiproxy_url=env_str("TOXIPROXY_URL", "http://toxiproxy:8474"),
-            redis_url=env_str("REDIS_URL", "redis://redis:6379/0"),
-            registry_dir=env_str("MODEL_REGISTRY_DIR", "/models"),
-            training_dir=env_str("TRAINING_DATA_DIR", "/data/training"),
-            log_dir=env_str("SANDBOX_LOG_DIR", "/var/log/sandbox"),
-            admin_token=env_str("MODEL_SERVER_ADMIN_TOKEN", ""),
-        )
-    return FaultInjector(backend, manifest_path, backend_name)
+    return FaultInjector(backend, manifest_path, "compose")
 
 
 app = FastAPI()

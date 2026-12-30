@@ -220,12 +220,3 @@ class ComposeFaultBackend:
         """Append lines to a service's JSON log."""
         with (self.log_dir / f"{service}.jsonl").open("a") as log_file:
             log_file.write("".join(line + "\n" for line in lines_list))
-
-    # ============= Kubernetes-only faults =============
-
-    def apply_platform_fault(self, fault_id: str, params: dict) -> None:
-        """F9 and F10 exist only on Kubernetes."""
-        raise ValueError(f"{fault_id} is a Kubernetes-only fault")
-
-    def clear_platform_faults(self) -> None:
-        """Nothing to clear on Compose."""

@@ -100,7 +100,7 @@ def test_psi_of_standard_normal_sample_is_small_and_shift_is_large():
 
 @pytest.mark.parametrize("bad_value", ["thirty", "-5", "0x1e", ""])
 def test_env_int_rejects_the_f9_bad_values(bad_value, monkeypatch):
-    """Every F9 crash-loop value fails validation instead of being coerced."""
+    """Every malformed interval fails validation instead of being coerced."""
     monkeypatch.setenv("REFRESH_INTERVAL_SECONDS", bad_value)
 
     with pytest.raises(ConfigValueError):

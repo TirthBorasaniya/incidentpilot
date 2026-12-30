@@ -14,7 +14,7 @@ from pydantic import AwareDatetime, BaseModel, Field
 from incidentpilot.common.audit import init_db
 from incidentpilot.common.jsonlog import configure_logging
 from incidentpilot.common.settings import REPO_ROOT, get_settings, secret_value
-from incidentpilot.tools.executor import ActionBackend, ActionExecutor, ComposeBackend
+from incidentpilot.tools.executor import ActionExecutor, ComposeBackend
 
 # ============= Application =============
 
@@ -30,21 +30,15 @@ class ExecuteRequest(BaseModel):
 
 
 def build_executor() -> ActionExecutor:
-    """Construct the executor from settings for the configured backend."""
+    """Construct the executor over the Compose sandbox from settings."""
     settings = get_settings()
-    backend: ActionBackend
-    if os.environ.get("EXECUTOR_BACKEND", "compose") == "kubernetes":
-        from incidentpilot.tools.k8s_executor import KubernetesBackend
-
-        backend = KubernetesBackend.from_settings(settings)
-    else:
-        backend = ComposeBackend(
-            compose_dir=Path(os.environ.get("EXECUTOR_COMPOSE_DIR", str(REPO_ROOT))),
-            docker_client=docker.from_env(),
-            model_admin_url=settings.model_server_admin_url,
-            admin_token=secret_value(settings.model_server_admin_token) or "",
-            redis_client=redis.Redis.from_url(settings.redis_url, socket_timeout=5),
-        )
+    backend = ComposeBackend(
+        compose_dir=Path(os.environ.get("EXECUTOR_COMPOSE_DIR", str(REPO_ROOT))),
+        docker_client=docker.from_env(),
+        model_admin_url=settings.model_server_admin_url,
+        admin_token=secret_value(settings.model_server_admin_token) or "",
+        redis_client=redis.Redis.from_url(settings.redis_url, socket_timeout=5),
+    )
     return ActionExecutor(backend, db_path=settings.db_path)
 
 

@@ -99,7 +99,6 @@ services:
     command: ["python", "-m", "sandbox.fault_injector.service"]
     environment:
       <<: *sandbox-env
-      INJECTOR_BACKEND: compose
       INJECTOR_TOKEN: ${INJECTOR_TOKEN:?set INJECTOR_TOKEN in .env}
       COMPOSE_PROJECT_NAME: incidentpilot
       TOXIPROXY_URL: http://toxiproxy:8474
@@ -123,7 +122,6 @@ services:
     profiles: [sandbox]
     env_file: [.env]
     environment:
-      EXECUTOR_BACKEND: compose
       EXECUTOR_COMPOSE_DIR: ${PWD}
       DB_PATH: /app/data/incidents.db
       MODEL_SERVER_ADMIN_URL: http://model-server:8080

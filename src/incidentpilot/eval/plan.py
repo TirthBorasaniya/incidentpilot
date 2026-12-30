@@ -88,7 +88,7 @@ def distractor_indices(count: int, fraction: float, rng: random.Random) -> set[i
 
 def build_fault_plan(plan_dict: dict, catalog_dict: dict) -> list[dict]:
     """
-    Build the plan for the Compose and Kubernetes backends.
+    Build the plan for the Compose sandbox.
 
     Parameters
     ----------
@@ -106,32 +106,27 @@ def build_fault_plan(plan_dict: dict, catalog_dict: dict) -> list[dict]:
     planned_list = []
     delay_dict = plan_dict["start_delay_seconds"]
 
-    for backend in ["compose", "kubernetes"]:
-        backend_dict = plan_dict["backends"][backend]
-        for fault_id in backend_dict["faults"]:
-            for split in SPLITS_LIST:
-                count = backend_dict[f"{split}_per_fault"]
-                if count == 0:
-                    continue
-                incident_seed = hash_seed(plan_dict["seed"], backend, fault_id, split)
-                rng = random.Random(incident_seed)
-                for index in range(count):
-                    planned_list.append(
-                        {
-                            "incident_id": f"{backend}-{split}-{fault_id}-{index:02d}",
-                            "backend": backend,
-                            "split": split,
-                            "fault_id": fault_id,
-                            "seed": incident_seed + index,
-                            "params": sample_magnitude(
-                                catalog_dict["faults"][fault_id]["magnitude"], rng
-                            ),
-                            "start_delay_seconds": rng.randint(
-                                delay_dict["min"], delay_dict["max"]
-                            ),
-                            "distractor": None,
-                        }
-                    )
+    backend = "compose"
+    backend_dict = plan_dict["backends"][backend]
+    for fault_id in backend_dict["faults"]:
+        for split in SPLITS_LIST:
+            incident_seed = hash_seed(plan_dict["seed"], backend, fault_id, split)
+            rng = random.Random(incident_seed)
+            for index in range(backend_dict[f"{split}_per_fault"]):
+                planned_list.append(
+                    {
+                        "incident_id": f"{backend}-{split}-{fault_id}-{index:02d}",
+                        "backend": backend,
+                        "split": split,
+                        "fault_id": fault_id,
+                        "seed": incident_seed + index,
+                        "params": sample_magnitude(
+                            catalog_dict["faults"][fault_id]["magnitude"], rng
+                        ),
+                        "start_delay_seconds": rng.randint(delay_dict["min"], delay_dict["max"]),
+                        "distractor": None,
+                    }
+                )
     assign_distractors(planned_list, plan_dict, catalog_dict)
     return planned_list
 

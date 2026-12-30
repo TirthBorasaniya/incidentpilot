@@ -12,15 +12,13 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 README = (REPO_ROOT / "README.md").read_text()
 MAKEFILE = (REPO_ROOT / "Makefile").read_text()
 DOC_FILES_LIST = ["README.md", "DECISIONS.md", "docs/architecture.md", "docs/runbook_authoring.md"]
-# result stems written by the evaluation scripts; names with a backend suffix share a prefix
+# result stems written by the evaluation scripts
 RESULT_STEMS_LIST = [
     "index_stats",
     "sandbox_fault_alerts_compose",
-    "sandbox_fault_alerts_kubernetes",
     "e1_baseline",
     "e1_incident_benchmark",
     "e2_recovery",
-    "e2_recovery_kubernetes",
     "e3_security",
     "e4_anchoring",
     "e5_postmortems",
@@ -103,8 +101,7 @@ def test_every_results_block_names_a_file_the_code_writes_and_is_empty():
     assert stems and set(stems) <= set(RESULT_STEMS_LIST)
     assert len(stems) == len(set(stems))
     for stem in stems:
-        prefix = stem.removesuffix("_compose").removesuffix("_kubernetes")
-        assert prefix in sources, f"no script writes {stem}"
+        assert stem in sources, f"no script writes {stem}"
     for match in re.finditer(
         r"<!-- results:([a-z0-9_]+):start -->\n(.*?)<!-- results:\1:end -->", README, re.DOTALL
     ):
@@ -122,7 +119,8 @@ def test_every_experiment_in_the_readme_has_its_results_block():
 
 
 def test_decisions_follow_the_template_in_order():
-    """Numbered D-001 upward, each with status, context, decision, alternatives, consequences."""
+    """Numbered D-001 upward, each with status, context, decision, alternatives, consequences.
+    A decision about a removed part names the decision that removed it."""
     text = (REPO_ROOT / "DECISIONS.md").read_text()
     sections = re.split(r"^## (D-\d{3}): ", text, flags=re.MULTILINE)[1:]
     ids = sections[0::2]
@@ -131,9 +129,11 @@ def test_decisions_follow_the_template_in_order():
     assert ids == [f"D-{number:03d}" for number in range(1, len(ids) + 1)]
     assert len(ids) >= 15
     for decision_id, body in zip(ids, bodies, strict=True):
-        assert re.search(r"^Status: accepted \(\d{4}-\d{2}-\d{2}\)$", body, re.MULTILINE), (
-            decision_id
-        )
+        status = re.search(r"^Status: (.*)$", body, re.MULTILINE)
+        assert status, decision_id
+        removed = re.fullmatch(r"removed \(\d{4}-\d{2}-\d{2}\), see (D-\d{3})", status[1])
+        assert removed or re.fullmatch(r"accepted \(\d{4}-\d{2}-\d{2}\)", status[1]), decision_id
+        assert not removed or removed[1] in ids, f"{decision_id} points at a missing decision"
         for label in ("Context", "Decision", "Alternatives", "Consequences"):
             assert re.search(rf"^{label}: \S", body, re.MULTILINE), f"{decision_id} lacks {label}"
 

@@ -73,13 +73,12 @@ alert name.
 ## Adding an alert, a fault or an action
 
 - A new alert needs an evidence plan in `configs/promql_templates.yaml` (templates in priority
-  order and the services whose logs are read), a rule in `sandbox/prometheus/alert_rules.yml` and
-  in `sandbox/k8s/prometheus-rules.yaml`, and a runbook that lists it. A test checks that every
-  Kubernetes alert has an evidence plan and a runbook, apart from the advisory distractor.
+  order and the services whose logs are read), a rule in `sandbox/prometheus/alert_rules.yml`,
+  and a runbook that lists it.
 - A new fault needs a catalog entry with its expected alert, category, runbook, action and
-  magnitude, and an implementation in both fault backends.
+  magnitude, and an implementation in the fault backend.
 - A new action needs an entry in the allowlist with its parameter domains, an implementation in
-  both executor backends, a description for the approval card, and tests for the re-validation.
+  the executor backend, a description for the approval card, and tests for the re-validation.
 
 ## Checks
 

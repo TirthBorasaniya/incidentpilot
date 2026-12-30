@@ -97,7 +97,7 @@ def list_recordings(recordings_dir: Path, split: str | None = None, backend: str
     split : str | None
         `dev` or `heldout`.
     backend : str | None
-        `compose` or `kubernetes`.
+        `compose`.
 
     Returns
     -------

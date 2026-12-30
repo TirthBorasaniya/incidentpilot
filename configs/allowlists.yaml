@@ -4,13 +4,11 @@ version: 1
 log_services:
   pushgateway: [model-server, drift-monitor, retraining-pipeline, feast-server]
   sandbox: [model-server, feature-worker, retrain-job, drift-monitor, traffic-gen]
-  kubernetes: [model-server, feature-worker, retrain-job, drift-monitor, traffic-gen]
 
 # services an alert may name in its `service` label; anything else is rejected at ingest
 alert_services:
   pushgateway: [model-server, drift-monitor, retraining-pipeline, feast-server]
   sandbox: [model-server, feature-worker, retrain-job, drift-monitor, traffic-gen, redis, toxiproxy]
-  kubernetes: [model-server, feature-worker, retrain-job, drift-monitor, traffic-gen, redis, toxiproxy]
 
 # the global action allowlist; a runbook's allowed_actions is intersected with it
 actions: [restart_service, scale_service, rollback_model, pause_retraining, resume_retraining, escalate]

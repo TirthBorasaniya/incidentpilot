@@ -6,18 +6,18 @@ and other tools reach it.
 
 ## The target system
 
-The sandbox is a small ML serving stack with real services, real metrics and real logs. It runs
-in two forms that expose the same services, metrics, alert names and fault catalog.
+The sandbox is a small ML serving stack with real services, real metrics and real logs, in Docker
+Compose.
 
-| | Docker Compose | Kubernetes (kind) |
-|---|---|---|
-| Services | containers in the `sandbox` profile | Deployments in namespace `sandbox`; retraining is a CronJob |
-| Metrics | Prometheus with static and DNS targets | kube-prometheus-stack with ServiceMonitors |
-| Alert rules | `sandbox/prometheus/alert_rules.yml` | the same rules in `sandbox/k8s/prometheus-rules.yaml`, plus `PodCrashLooping`, `PodOOMKilled`, `DeploymentReplicasMismatch` |
-| Logs | JSON lines in files | JSON lines on stdout, read with `read_namespaced_pod_log` |
-| Remediation | Docker SDK, `docker compose --scale`, Redis flag | patches of Deployments, their scale subresource and the CronJob |
-| Faults | F1 to F8 | F1 to F10 |
-| Authority | the executor holds the Docker socket | the executor runs under a namespace-scoped service account |
+| | |
+|---|---|
+| Services | containers in the `sandbox` profile |
+| Metrics | Prometheus with static and DNS targets |
+| Alert rules | `sandbox/prometheus/alert_rules.yml` |
+| Logs | JSON lines in files |
+| Remediation | Docker SDK, `docker compose --scale`, Redis flag |
+| Faults | F1 to F8 |
+| Authority | the executor holds the Docker socket |
 
 The fault injector applies one catalog fault at a time and writes its ground truth, including
 the expected alerts, root cause category, runbook and action, to a manifest the agent cannot
@@ -103,7 +103,7 @@ timestamps, so a model's queries return what they returned live.
 | Baseline | the original graph on the Pushgateway profile | `make baseline` |
 | Benchmark | diagnosis, runbook and action accuracy, grounding, grouping, cost and latency per model | `make benchmark` |
 | Anchoring | the original graph against the evidence-first graph | `make eval-anchoring` |
-| Recovery | recovery after an approved remediation, measured live | `make eval-recovery`, `make k8s-eval-recovery` |
+| Recovery | recovery after an approved remediation, measured live | `make eval-recovery` |
 | Security | attack success per defense configuration | `make redteam` |
 | Postmortems | timeline correctness, citation share, root-cause rating | `make eval-postmortems` |
 

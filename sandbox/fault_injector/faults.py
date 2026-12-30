@@ -1,4 +1,4 @@
-"""Fault catalog logic: applying and clearing F1 to F10 and the distractors through a
+"""Fault catalog logic: applying and clearing F1 to F8 and the distractors through a
 backend, and recording ground truth to the fault manifest."""
 
 import json
@@ -52,8 +52,6 @@ class FaultBackend(Protocol):
     def enable_leak(self, rate_mb_per_second: float) -> None: ...
     def reset_model_server(self) -> None: ...
     def write_log_lines(self, service: str, lines_list: list[str]) -> None: ...
-    def apply_platform_fault(self, fault_id: str, params: dict) -> None: ...
-    def clear_platform_faults(self) -> None: ...
 
 
 # ============= Fault content =============
@@ -147,7 +145,7 @@ class FaultInjector:
         manifest_path : Path
             faults.jsonl location; never mounted into the agent.
         backend_name : str
-            `compose` or `kubernetes`, recorded on each entry.
+            Recorded on each entry, `compose`.
         """
         self.backend = backend
         self.manifest_path = manifest_path
@@ -162,7 +160,7 @@ class FaultInjector:
         Parameters
         ----------
         fault_id : str
-            `F1` to `F10`.
+            `F1` to `F8`.
         params : dict
             Magnitude parameters from the plan.
         seed : int
@@ -188,8 +186,6 @@ class FaultInjector:
             backend.stop_service("redis", params.get("stop_signal", "SIGTERM"))
         elif fault_id == "F8":
             backend.enable_leak(float(params["leak_mb_per_second"]))
-        elif fault_id in ("F9", "F10"):
-            backend.apply_platform_fault(fault_id, params)
         else:
             raise ValueError(f"unknown fault {fault_id}")
 
@@ -256,7 +252,6 @@ class FaultInjector:
         backend.delete_key(TRAFFIC_SHIFT_SIGMA_KEY)
         backend.delete_key(DRIFT_PAUSED_KEY)
         backend.delete_key(RETRAIN_PAUSED_KEY)
-        backend.clear_platform_faults()
         backend.restore_good_model()
         backend.reset_model_server()
         if backend.remove_injected_batches():

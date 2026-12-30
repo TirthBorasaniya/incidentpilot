@@ -27,7 +27,7 @@ class ServiceLogger:
         log_dir : str | None
             Directory; `SANDBOX_LOG_DIR` or /var/log/sandbox when None.
         o_stdout : bool
-            Mirror lines to stdout, which is where Kubernetes reads them.
+            Mirror lines to stdout.
         """
         self.service = service
         self.replica = socket.gethostname()

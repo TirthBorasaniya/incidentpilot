@@ -26,7 +26,6 @@ dependencies = [
     "docker==7.1.0",
     "redis==6.4.0",
     "mcp==1.30.0",
-    "kubernetes==36.0.3",
     "httpx==0.28.1",
     "prometheus-client==0.23.1",
     "python-dotenv==1.2.2",
@@ -46,7 +45,6 @@ sandbox = [
     "onnxruntime==1.31.0",
     "redis==6.4.0",
     "docker==7.1.0",
-    "kubernetes==36.0.3",
 ]
 dev = [
     "pytest==8.4.2",

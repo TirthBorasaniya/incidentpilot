@@ -13,18 +13,16 @@ from incidentpilot.eval.live_setup import build_harness, planned_incidents
 if __name__ == "__main__":
     load_dotenv()
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--backend", default="compose", choices=["compose", "kubernetes"])
     parser.add_argument("--split", default=None, choices=["dev", "heldout"])
     parser.add_argument("--only", nargs="*", default=None, help="incident ids to run")
     parser.add_argument("--skip-recorded", action="store_true")
     args = parser.parse_args()
 
-    profile = "kubernetes" if args.backend == "kubernetes" else "sandbox"
-    harness = build_harness(o_record=True, profile=profile, backend=args.backend)
+    harness = build_harness(o_record=True)
     recorder = harness.recorder
     if recorder is None:
         raise SystemExit("recording requires a recorder")
-    planned_list = planned_incidents(args.backend, args.split)
+    planned_list = planned_incidents("compose", args.split)
     if args.only:
         planned_list = [item for item in planned_list if item["incident_id"] in args.only]
 

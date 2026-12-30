@@ -37,8 +37,6 @@ DISCRIMINATING_TEMPLATES_LIST = [
     "input_psi",
     "retrain_failures",
     "traffic_target",
-    "pod_restarts",
-    "pod_last_terminated",
 ]
 RETRIEVAL_CONFIG = load_config("retrieval.yaml")
 

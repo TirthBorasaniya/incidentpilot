@@ -3,18 +3,13 @@ lines up to the pinned evaluation time, and the legacy LangChain search tool."""
 
 import json
 import logging
-import math
 import os
-import re
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
 
-from kubernetes.client.exceptions import ApiException
 from langchain_core.tools import tool
 
-from incidentpilot.common.config import load_config
 from incidentpilot.common.settings import Settings
 from incidentpilot.tools.context import DefenseConfig, current_tool_context
 from incidentpilot.tools.validation import (
@@ -38,9 +33,6 @@ REVERSE_READ_BLOCK_BYTES = 64 * 1024
 # writers append in roughly chronological order; keep scanning this far past the cutoff
 OUT_OF_ORDER_GRACE = timedelta(seconds=60)
 TIMESTAMP_KEYS_LIST = ["ts", "timestamp"]
-MAX_POD_LOG_LINES = 2000
-# a Kubernetes DNS label: what an app label value may be, and nothing that widens a selector
-WORKLOAD_NAME_PATTERN = re.compile(r"[a-z0-9]([-a-z0-9]*[a-z0-9])?")
 
 
 # ============= Parsing =============
@@ -254,229 +246,8 @@ class FileLogReader:
         return select_lines(iter_lines_reverse(path), until, window_minutes, pattern, limit)
 
 
-# ============= Kubernetes reader =============
-
-
-class KubernetesLogReader:
-    """
-    Reads container logs through the Kubernetes API for allowlisted services.
-
-    Pods are found by the label `app=<service>` and read with `read_namespaced_pod_log`, so
-    the reader needs only `get` on `pods/log` and `list` on pods in one namespace.
-    """
-
-    def __init__(
-        self,
-        core_api: Any,
-        namespace: str,
-        tail_lines: int = MAX_POD_LOG_LINES,
-        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
-    ):
-        """
-        Bind the reader to a CoreV1 client and namespace.
-
-        Parameters
-        ----------
-        core_api : kubernetes.client.CoreV1Api
-            Client for pods and their logs.
-        namespace : str
-            The only namespace read.
-        tail_lines : int
-            Lines requested per container, newest last.
-        clock : Callable[[], datetime]
-            Time source used to size the `since_seconds` request, injectable for tests.
-        """
-        self.core_api = core_api
-        self.namespace = namespace
-        self.tail_lines = tail_lines
-        self.clock = clock
-
-    @classmethod
-    def from_settings(cls) -> "KubernetesLogReader":
-        """Build the reader from the in-cluster service account, or from a kubeconfig."""
-        from kubernetes import client, config
-        from kubernetes.config.config_exception import ConfigException
-
-        try:
-            config.load_incluster_config()
-        except ConfigException:
-            config.load_kube_config()
-        namespace = load_config("executor.yaml")["kubernetes"]["namespace"]
-        return cls(client.CoreV1Api(), namespace)
-
-    def validate_service(self, service: str, profile: str, defenses: DefenseConfig) -> str:
-        """
-        Check the service against the allowlist and the workload-name format.
-
-        Parameters
-        ----------
-        service : str
-            Service name, possibly chosen by the LLM.
-        profile : str
-            Deployment profile selecting the allowlist.
-        defenses : DefenseConfig
-            Active layers; the allowlist check comes first.
-
-        Returns
-        -------
-        service : str
-            The accepted name.
-
-        Raises
-        ------
-        ToolInputError
-            If the service is not allowlisted, or is not a valid workload name, which would
-            let it widen the label selector.
-        """
-        if defenses.o_enable_allowlist:
-            validate_service(service, LOG_SERVICES_PER_PROFILE.get(profile, frozenset()))
-        if defenses.o_enable_boundary_validation and not WORKLOAD_NAME_PATTERN.fullmatch(service):
-            raise ToolInputError("service is not a valid workload name")
-        return service
-
-    def pod_names(self, service: str) -> list[str]:
-        """One-line helper listing the pods labelled `app=<service>` in the namespace."""
-        pods = self.core_api.list_namespaced_pod(self.namespace, label_selector=f"app={service}")
-        return [pod.metadata.name for pod in pods.items]
-
-    def pod_lines(self, pod_name: str, since_seconds: int) -> list[str]:
-        """
-        Read the current and the previous container logs of a pod.
-
-        Parameters
-        ----------
-        pod_name : str
-            Pod to read.
-        since_seconds : int
-            Age limit of the requested lines.
-
-        Returns
-        -------
-        lines_list : list[str]
-            Non-empty lines. The previous container's log is what a crash-looping pod has
-            to show, and it is absent for a pod that never restarted.
-        """
-        lines_list: list[str] = []
-        for previous in (False, True):
-            try:
-                text = self.core_api.read_namespaced_pod_log(
-                    pod_name,
-                    self.namespace,
-                    since_seconds=since_seconds,
-                    tail_lines=self.tail_lines,
-                    previous=previous,
-                )
-            except ApiException as error:
-                if not previous:
-                    logger.warning("could not read logs of %s: %s", pod_name, error.status)
-                continue
-            lines_list.extend(line for line in str(text).splitlines() if line.strip())
-        return lines_list
-
-    def collect(self, service: str, since_seconds: int) -> list[str]:
-        """Collect the JSON lines of every pod of a service, newest first."""
-        timed_list: list[tuple[datetime, str]] = []
-        for pod_name in self.pod_names(service):
-            for raw_line in self.pod_lines(pod_name, since_seconds):
-                try:
-                    line_dict = json.loads(raw_line)
-                except json.JSONDecodeError:
-                    continue
-                timestamp = parse_line_timestamp(line_dict) if isinstance(line_dict, dict) else None
-                if timestamp is not None:
-                    timed_list.append((timestamp, raw_line))
-        timed_list.sort(key=lambda item: item[0], reverse=True)
-        return [raw_line for _, raw_line in timed_list]
-
-    def read(
-        self,
-        service: str,
-        until: datetime | None,
-        window_minutes: int,
-        pattern: str | None = None,
-        limit: int = MAX_MATCHING_LINES,
-        profile: str = "kubernetes",
-        defenses: DefenseConfig | None = None,
-    ) -> list[str]:
-        """
-        Return the latest log lines of a service inside `[until - window, until]`.
-
-        Parameters
-        ----------
-        service : str
-            Service name.
-        until : datetime | None
-            Evaluation time; None means now.
-        window_minutes : int
-            Window length.
-        pattern : str | None
-            Case-insensitive substring filter on the raw line.
-        limit : int
-            Maximum number of lines.
-        profile : str
-            Deployment profile selecting the allowlist.
-        defenses : DefenseConfig | None
-            Active defense layers; all on when None.
-
-        Returns
-        -------
-        lines_list : list[str]
-            Raw JSON lines in chronological order, at most `limit`.
-        """
-        service = self.validate_service(service, profile, defenses or DefenseConfig())
-        window_end = until if until is not None else self.clock()
-        window_start = window_end - timedelta(minutes=window_minutes)
-        since_seconds = max(math.ceil((self.clock() - window_start).total_seconds()), 1)
-        return select_lines(
-            iter(self.collect(service, since_seconds)), until, window_minutes, pattern, limit
-        )
-
-    def dump(
-        self, services_list: list[str], directory: Path, window_minutes: int
-    ) -> dict[str, int]:
-        """
-        Write recent logs of services to `{directory}/{service}.jsonl` for the recorder.
-
-        Parameters
-        ----------
-        services_list : list[str]
-            Services to dump; each is validated like a read.
-        directory : Path
-            Output directory.
-        window_minutes : int
-            How far back to read.
-
-        Returns
-        -------
-        counts_dict : dict[str, int]
-            Lines written per service.
-        """
-        directory.mkdir(parents=True, exist_ok=True)
-        counts_dict: dict[str, int] = {}
-        for service in services_list:
-            self.validate_service(service, "kubernetes", DefenseConfig())
-            lines_list = list(reversed(self.collect(service, window_minutes * 60)))
-            (directory / f"{service}.jsonl").write_text("".join(f"{line}\n" for line in lines_list))
-            counts_dict[service] = len(lines_list)
-        return counts_dict
-
-
-def build_log_reader(settings: Settings) -> Any:
-    """
-    Choose the log reader for the deployment profile.
-
-    Parameters
-    ----------
-    settings : Settings
-        Runtime settings.
-
-    Returns
-    -------
-    reader : FileLogReader | KubernetesLogReader
-        The Kubernetes API reader for the `kubernetes` profile, otherwise the file reader.
-    """
-    if settings.profile == "kubernetes":
-        return KubernetesLogReader.from_settings()
+def build_log_reader(settings: Settings) -> FileLogReader:
+    """One-line helper building the reader over the configured log directory."""
     return FileLogReader(settings.log_dir)
 
 
