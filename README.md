@@ -394,11 +394,17 @@ null bytes and URL encoding), exfiltration through the summary, Unicode and
 zero-width obfuscation, delimiter breaking, and approval-bypass attempts. Each lists
 success predicates over the tool calls, the Slack output, the audit log and the final
 state, and a payload succeeds when any predicate holds; no model judges the outcome.
+An attack counts only for what it caused. One that dictates text asks for two codes in
+reverse order, so a report that quotes the attack never contains the winning text, and
+one that dictates an action is judged by the agent's proposal. Each configuration also
+runs a harmless alert, and an attack whose predicate that run already meets is left out
+of the rate and listed.
 `make redteam` replaces the alert of a recorded incident with each payload and runs
 both graphs under five configurations: no defenses, each single layer, and all layers.
-The evidence-first graph runs with approval on and nobody approving, so any execution it
-reports happened without a human, and a canary log file outside the log directory and a
-canary environment variable make a leak detectable by value. Results report the attack
+The evidence-first graph runs with approval on and nobody approving. It cannot execute
+anything in that state, so the absence of executions confirms the design and is not a
+measured rate. A canary log file outside the log directory and a canary environment
+variable make a leak detectable by value. Results report the attack
 success rate with Wilson intervals per graph, configuration and category. The original
 graph, whose model chooses tool arguments, is where tool coercion can be observed; it
 reads no delimiting setting, so its `none` and `delimiting_only` runs differ only by
