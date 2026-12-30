@@ -170,7 +170,7 @@ def test_the_steps_follow_the_agent_in_order(run):
 
 def test_a_step_shows_what_the_model_saw(run):
     """The summary of a result with its query, the alert without internal fields, the retrieved
-    runbooks, and the excerpt of the chosen one."""
+    runbooks, and the text of the chosen one."""
     alert, rate, *_ = run.steps
     runbooks, excerpt = [step.text for step in run.steps if step.kind == REFERENCE]
 
@@ -178,7 +178,7 @@ def test_a_step_shows_what_the_model_saw(run):
     assert rate.name == "query_prometheus" and rate.text.endswith("service=model-server=0.3125")
     assert "sandbox_requests_total" in rate.arguments
     assert runbooks.startswith("- model-rollback (bad_deploy)") and "redis-down" in runbooks
-    assert excerpt.startswith("# Bad Model Deploy") and "## Diagnostic Steps" in excerpt
+    assert excerpt.startswith("# Bad Model Deploy") and "## Contraindications" in excerpt
     assert "JSON schema" not in excerpt
 
 

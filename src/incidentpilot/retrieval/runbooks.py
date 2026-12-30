@@ -1,4 +1,4 @@
-"""Runbook corpus loading: YAML front matter parsing and body chunking."""
+"""Runbook corpus loading: YAML front matter parsing, body chunking and the text for a prompt."""
 
 import re
 from dataclasses import dataclass, field
@@ -15,6 +15,11 @@ FRONT_MATTER_PATTERN = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
 RETRIEVAL_CONFIG = load_config("retrieval.yaml")
 CHUNK_SIZE_CHARS = int(RETRIEVAL_CONFIG["chunk_size_chars"])
 CHUNK_OVERLAP_CHARS = int(RETRIEVAL_CONFIG["chunk_overlap_chars"])
+CONTRAINDICATIONS_START = "## contraindication"
+LEFT_OUT_NOTE = "[The rest of this section is left out.]"
+NO_CONTRAINDICATIONS_NOTE = (
+    "[This runbook has no Contraindications section. It does not say which actions would be wrong.]"
+)
 
 
 @dataclass
@@ -164,3 +169,47 @@ def chunk_text(content: str) -> list[str]:
         for start in range(0, len(content), stride)
         if content[start : start + CHUNK_SIZE_CHARS].strip()
     ]
+
+
+def runbook_excerpt(body: str, max_chars: int) -> str:
+    """
+    Shorten a runbook for a prompt without touching its contraindications.
+
+    Parameters
+    ----------
+    body : str
+        Runbook body.
+    max_chars : int
+        Length above which the longest other section loses its last item, until the text fits.
+        The headings and the contraindications stay even when they alone are longer.
+
+    Returns
+    -------
+    excerpt : str
+        The runbook, with a note in each shortened section and one when it names no
+        contraindications.
+    """
+    # a section is its heading and its items; an item goes on over the indented lines below it
+    sections_list = []
+    for section in re.split(r"^(?=## )", body, flags=re.MULTILINE):
+        heading, _, rest = section.strip().partition("\n")
+        if heading:
+            sections_list.append([heading, *(re.split(r"\n(?=\S)", rest) if rest else [])])
+    warnings_list = [
+        items for items in sections_list if items[0].lower().startswith(CONTRAINDICATIONS_START)
+    ]
+    others_list = [items for items in sections_list if items not in warnings_list]
+    counts_list = [len(items) for items in others_list]
+
+    while len("\n\n".join("\n".join(items) for items in sections_list)) > max_chars:
+        shortenable_list = [items for items in others_list if len(items) > 1]
+        if not shortenable_list:
+            break
+        max(shortenable_list, key=lambda items: len("\n".join(items))).pop()
+
+    for items, count in zip(others_list, counts_list, strict=True):
+        if len(items) < count:
+            items.append(LEFT_OUT_NOTE)
+    if not any(len(items) > 1 for items in warnings_list):
+        sections_list.append([NO_CONTRAINDICATIONS_NOTE])
+    return "\n\n".join("\n".join(items) for items in sections_list)

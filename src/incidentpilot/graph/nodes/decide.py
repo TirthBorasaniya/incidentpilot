@@ -13,14 +13,15 @@ from incidentpilot.graph.nodes.reasoning import categories_list
 from incidentpilot.graph.persist import audit, now_iso, save_state
 from incidentpilot.graph.schemas import Claim, Diagnosis, ProposalChoice
 from incidentpilot.graph.validator import diagnosis_errors, supported_claims
-from incidentpilot.retrieval.runbooks import Runbook
+from incidentpilot.retrieval.runbooks import Runbook, runbook_excerpt
 from incidentpilot.tools.actions import GLOBAL_ACTIONS, validate_action
 from incidentpilot.tools.validation import ToolInputError
 
 # ============= Constants =============
 
 ESCALATE_OPTION = {"action": "escalate", "params": {}}
-RUNBOOK_EXCERPT_CHARS = 1500
+# a longer runbook is shortened, but never its contraindications
+RUNBOOK_EXCERPT_CHARS = 3000
 
 
 # ============= Diagnose =============
@@ -288,7 +289,7 @@ def propose(state: dict, config: RunnableConfig) -> dict:
         options_text = "\n".join(
             f"{index}: {json.dumps(option)}" for index, option in enumerate(options_list)
         )
-        excerpt = runbook.body[:RUNBOOK_EXCERPT_CHARS] if runbook else ""
+        excerpt = runbook_excerpt(runbook.body, RUNBOOK_EXCERPT_CHARS) if runbook else ""
         messages_list = build_messages(
             deps,
             prompt("propose"),

@@ -1,5 +1,7 @@
 """Tests that the runbook corpus satisfies the front matter contract and covers every fault."""
 
+import re
+
 import pytest
 
 from incidentpilot.common.config import load_config
@@ -12,6 +14,16 @@ pytestmark = pytest.mark.unit
 RUNBOOK_DICT = load_runbooks()
 CATALOG_DICT = load_fault_catalog()
 ALLOWLISTS_DICT = load_config("allowlists.yaml")
+HEADINGS_SET = {
+    "## Symptoms",
+    "## Common Causes",
+    "## Diagnostic Steps",
+    "## Recommended Actions",
+    "## Contraindications",
+    "## Verification",
+    "## Related Alerts",
+    "## Sandbox signals",
+}
 
 
 @pytest.mark.parametrize("runbook_id", sorted(RUNBOOK_DICT))
@@ -26,6 +38,15 @@ def test_front_matter_is_complete_and_allowlisted(runbook_id):
         item["action"] in ALLOWLISTS_DICT["actions"] for item in runbook.allowed_actions_list
     )
     validate_promql(runbook.verification_query)
+
+
+@pytest.mark.parametrize("runbook_id", sorted(RUNBOOK_DICT))
+def test_sections_have_known_headings(runbook_id):
+    """The agent finds the contraindications by their heading, so a misspelt one has to fail."""
+    title, *headings = re.findall(r"^#+.*", RUNBOOK_DICT[runbook_id].body, re.MULTILINE)
+
+    assert title.startswith("# ")
+    assert set(headings) <= HEADINGS_SET and len(headings) == len(set(headings))
 
 
 @pytest.mark.parametrize("fault_id", sorted(CATALOG_DICT["faults"]))

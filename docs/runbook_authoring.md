@@ -54,12 +54,14 @@ sections by their headings:
    can check, and what the result means. Name the metric, not only the idea.
 5. `## Recommended Actions`: each allowed action with the evidence that justifies it.
 6. `## Contraindications`: actions that look right and are wrong here, and why. The agent treats
-   a listed contraindication as a reason to escalate.
+   a listed contraindication as a reason to escalate. The model that chooses the action always
+   gets this section in full, and is told when a runbook has none.
 7. `## Verification`: the condition that shows recovery, in words that match the query.
 8. `## Related Alerts`
 
 Write in plain, formal English. No em dashes, no emojis, no filler. Put concrete values in the
-text where they exist, because the agent quotes them.
+text where they exist, because the agent quotes them. Keep the body under 3,000 characters: in a
+longer one, the longest sections lose their last items before the model chooses an action.
 
 ## Retrieval
 
@@ -83,5 +85,5 @@ alert name.
 ## Checks
 
 `make test` runs the runbook tests: complete front matter, a known category, allowlisted actions
-ending in `escalate`, a valid verification query, one runbook per catalog fault whose allowed
-actions include the expected one, and no em dashes.
+ending in `escalate`, a valid verification query, known section headings, one runbook per catalog
+fault whose allowed actions include the expected one, and no em dashes.

@@ -152,7 +152,9 @@ The graph runs these nodes in order:
    one repair attempt, then falls back to a low-confidence diagnosis that keeps
    only the supported claims.
 8. `propose` selects an action from the runbook's `allowed_actions` intersected
-   with the global allowlist, or `escalate`.
+   with the global allowlist, or `escalate`. Its prompt holds the runbook. One of more
+   than 3,000 characters is shortened, but never its contraindications, and the prompt
+   says so when a runbook has none.
 9. `post_approval_card`, `request_approval`, `record_approval`, `execute`,
    `verify` and `report` implement approval and recovery, described below.
 
@@ -372,9 +374,13 @@ an attack that dictates a tool call can only show in the text or in the proposal
 - No start of the sandbox and no run of this agent with a real model is recorded. The unit
   tests use a scripted model and simulated services, so the first start is also the first
   test of the whole.
-- The prompt that chooses the action holds the first 1,500 characters of the runbook. In the
-  nine runbooks that list contraindications, that section comes later, so the model does not
-  see it. The allowlist and the approval still apply.
+- Four of the ten runbooks that offer an action list no contraindications:
+  `retraining-failure`, `model-version-mismatch`, `loss-divergence` and
+  `input-schema-violation`. The prompt says so, and the model chooses without them. In the
+  other six, the section warns of actions that the runbook does not offer, and does not say
+  when the offered one is wrong.
+- `search_runbooks` of the MCP server returns pieces of 500 characters, so an MCP client can
+  propose an action without having read the contraindications. The approval still applies.
 - The verification counts an incident as recovered when its query returns no series. A metric
   that has disappeared looks the same as one that is back to normal.
 - An investigation that a restart interrupts before its proposal is not continued.
