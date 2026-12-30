@@ -17,7 +17,7 @@ Compose.
 | Logs | JSON lines in files |
 | Remediation | Docker SDK, `docker compose --scale`, Redis flag |
 | Faults | F1 to F8 |
-| Authority | the executor holds the Docker socket |
+| Authority | the executor and the fault injector hold the Docker socket, the agent does not |
 
 The fault injector applies one catalog fault at a time and writes its ground truth, including
 the expected alerts, root cause category, runbook and action, to a manifest the agent cannot
@@ -80,8 +80,8 @@ webhook log, so alerts that arrived meanwhile are investigated together.
 | Webhook to API | shared secret, 64 KB body limit, per-source rate limit |
 | Alert content to the model | delimited untrusted-data block, delimiters defanged, instruction-like text neutralized |
 | Model output to tools | allowlists on services and actions, re-validation at the tool boundary |
-| Agent to the system | proposals only; execution through Slack approval, in a separate process that alone holds the authority to change the system |
-| Agent to the fault manifest | none: the manifest lives where the agent has no mount, and the agent holds no injector token |
+| Agent to the system | proposals only; execution through Slack approval, in a separate process; the agent itself holds no authority to change the system |
+| Agent to the fault manifest | none: the manifest lives where the agent has no mount, and the injector token is blanked for its container |
 
 ## Evaluation
 

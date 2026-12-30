@@ -197,9 +197,9 @@ only the verification query decides what is reported. A reject still wins while
 the action has not started, and an approval older than 15 minutes starts nothing.
 `tests/unit/test_action_once.py` kills a process at eight points of this path.
 
-The executor is the only process that holds the Docker socket. It accepts only
-these actions and re-validates their parameters regardless of what the model
-produced:
+The executor is the only part of the agent that holds the Docker socket; in the
+sandbox, the fault injector has it too. The executor accepts only these actions and
+re-validates their parameters regardless of what the model produced:
 
 | Action | Implementation |
 |---|---|
@@ -442,6 +442,11 @@ set.
 - Small models can emit malformed structured output. The agent retries once and
   then uses a deterministic fallback, so a malformed response costs quality rather
   than availability.
+- Most faults raise an alert that no other fault raises, so a table from alert name
+  to cause would do well on the incident benchmark. Accuracy there says little
+  unless it is compared with such a table.
+- The citation check tests that an evidence id exists, not that the evidence
+  supports the claim.
 - The causes in `configs/eval/pushgateway_scenarios.yaml` are an author mapping,
   not the output of a fault injector.
 - Replay serves recorded Prometheus data and logs only. It cannot show how a
