@@ -2,7 +2,8 @@
  "format": "messages",
  "run_id": "tau-bench-retail-2",
  "title": "tau-bench retail: how many T-shirts?",
- "origin": "tau-bench retail, task 2, from data/tau_retail/tau_dataset_failed.json of github.com/microsoft/AgentRx at 7a18c79. MIT License, see LICENSES.md.",
+ "origin": "tau-bench retail, task 2, published in microsoft/AgentRx. A language model plays the customer. MIT License.",
+ "url": "https://github.com/microsoft/AgentRx/blob/7a18c79708e7671be15124460f4f7296107c2a55/data/tau_retail/tau_dataset_failed.json",
  "outcome": "Failed. The benchmark expected the agent to say 10.",
  "notes": [
   "The recording has no times and no costs."

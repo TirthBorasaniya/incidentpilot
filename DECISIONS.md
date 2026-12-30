@@ -216,3 +216,10 @@ Context: the current agent stores statements with evidence ids, and its validato
 Decision: the reader orders the steps by the prompts of the stored model calls, so an evidence item stands before the first call that had it. A step holds the summary that the model was given, not the raw result. Each citation has its own label: match, no match, failed, or returned nothing. In evidence, a number also matches when the statement rounds it or writes a share as a percentage, at the precision that the statement uses.
 Alternatives: treat a citation as the source (rejected: that repeats the check of the validator); search the raw results (rejected: the model never saw them); allow rounded numbers in every run (rejected: a long result has so many numbers that one is close by chance).
 Consequences: "no match" also covers a statement in other words, so it asks for a look and is no error. The reader is tested on incidents that the agent stores with a scripted model; no stored run with a real model exists yet, so how often real statements match is unknown.
+
+## D-032: The example page is built by a workflow and published on GitHub Pages
+Status: accepted (2026-12-30)
+Context: the page explains itself best when it is open, and without a published copy a reader has to clone the repository first. A stored copy of the HTML would fall behind the code and the run files.
+Decision: a workflow writes the page from `examples/runs` on every change of the page on `main` and deploys it. It installs nothing, because the inspector uses the standard library only, and the job that builds has no right to deploy. The page holds the source, the changes and the license text of every run.
+Alternatives: commit the HTML (rejected: a second copy that nobody reviews); show more public runs (rejected: two of the labelled collections contain tasks whose authors forbid public copies, and another is licensed for non-commercial use only).
+Consequences: GitHub Pages must be enabled once with "GitHub Actions" as its source, otherwise the deployment fails. Everything on the page is public, so a run of a real system does not belong into `examples/runs`.

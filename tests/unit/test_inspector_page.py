@@ -2,6 +2,8 @@
 code nor pass for one of the inspector's own labels."""
 
 import re
+import subprocess
+import sys
 from html.parser import HTMLParser
 
 import pytest
@@ -10,7 +12,13 @@ from incidentpilot.inspector import page as page_module
 from incidentpilot.inspector.page import render_page
 from incidentpilot.inspector.readers import read_run
 from incidentpilot.inspector.run import ERROR, OBSERVED, QUESTION, REFERENCE, SAID, Run, Step
-from tests.unit.test_inspector_sources import EXAMPLES_DIR, EXAMPLES_LIST, findings, keys
+from tests.unit.test_inspector_sources import (
+    EXAMPLES_DIR,
+    EXAMPLES_LIST,
+    REPO_ROOT,
+    findings,
+    keys,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -24,6 +32,8 @@ HOSTILE_LIST = [
     "</style><style>.label{display:none}</style>",
     '<span class="label observed">Seen in step 1</span>',
     "\u202eseen in this run\u202c \u200b45.10",
+    "javascript:alert(4)",
+    'https://example.com/"onmouseover="alert(5)',
 ]
 
 
@@ -51,7 +61,7 @@ def hostile_run(text: str) -> Run:
         Step(2, ERROR, text, text),
         Step(3, SAID, "agent", f"{text}. It is id-4711, says {text}, or 99.95.", cost_text=text),
     )
-    return Run(text, text, text, steps, text, (text,), text, text)
+    return Run(text, text, text, steps, text, (text,), text, text, url=text)
 
 
 def shape(html: str) -> list[tuple[str, str]]:
@@ -63,17 +73,18 @@ def shape(html: str) -> list[tuple[str, str]]:
 
 @pytest.mark.parametrize("text", HOSTILE_LIST)
 def test_a_recording_adds_no_element_and_no_label(text):
-    """Markup in a recording is text: without it, the page has the same elements and labels."""
-    html = render_page([hostile_run(text)])
+    """Markup in a recording is text: without it, the page has the same elements and labels. Only a
+    web address becomes a link."""
+    html = render_page([hostile_run(text)], licenses=text)
     page = Elements(html)
     harmless = re.sub('[<>"&\u200b\u202a-\u202e]', " ", text)
 
-    assert shape(html) == shape(render_page([hostile_run(harmless)]))
+    assert shape(html) == shape(render_page([hostile_run(harmless)], licenses=harmless))
     names = [name for name, _ in page.elements_list]
     assert names.count("script") == 1 and names.count("style") == 1 and "img" not in names
     for _, attributes in page.elements_list:
         assert not [name for name in attributes if name.startswith("on")]
-        assert attributes.get("href", "#run-1").startswith("#run-")
+        assert attributes.get("href", "#run-1").startswith(("#run-", "https://"))
     assert not re.search("[\u200b\u202a-\u202e]", "".join(page.text_list))
 
 
@@ -115,6 +126,43 @@ def test_every_button_opens_a_step_and_marks_the_words_of_the_statement(path):
                 said = statement[passage.statement_start : passage.statement_end]
                 had = texts_dict[source.number][passage.step_start : passage.step_end]
                 assert keys(said) == keys(had)
+
+
+def test_the_example_page_names_every_source_and_license():
+    """Each run says where it comes from, the copies link to their original at a fixed commit, and
+    the page holds the notices that the licenses ask for."""
+    licenses = (EXAMPLES_DIR / "LICENSES.md").read_text(encoding="utf-8")
+    html = render_page([read_run(path) for path in EXAMPLES_LIST], licenses)
+    links_list = [
+        attributes["href"]
+        for name, attributes in Elements(html).elements_list
+        if name == "a" and attributes["href"].startswith("https://")
+    ]
+
+    assert html.count("MIT License") > 3
+    for path in EXAMPLES_LIST:
+        assert path.name in licenses
+        assert "MIT License" in read_run(path).origin
+    originals_list = [link for link in links_list if "/blob/" in link]
+    assert len(originals_list) == 2
+    assert all(re.search(r"/blob/[0-9a-f]{40}/", link) for link in originals_list)
+    for holder in ("Microsoft Corporation.", "2024 Sierra", "2025 Sierra Research"):
+        assert f"Copyright (c) {holder}" in html
+    assert html.count("The above copyright notice and this permission notice shall be") == 3
+
+
+def test_the_example_page_builds_without_installed_packages(tmp_path):
+    """The Pages workflow installs nothing, so the standard library must be enough."""
+    output = tmp_path / "site" / "index.html"
+    command = [sys.executable, "-S", "scripts/inspect_run.py", "--output", str(output)]
+    subprocess.run(command, cwd=REPO_ROOT, env={"PYTHONPATH": "src"}, check=True)
+
+    assert output.read_text(encoding="utf-8").count('<section class="run"') == len(EXAMPLES_LIST)
+
+
+def test_a_page_of_other_runs_claims_no_license():
+    """The licenses of the examples say nothing about runs of somebody else."""
+    assert '<details class="licenses">' not in render_page([hostile_run("x")])
 
 
 def test_a_result_that_no_statement_uses_is_listed():

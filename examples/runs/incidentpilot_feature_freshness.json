@@ -2,7 +2,7 @@
  "format": "incidentpilot-first-agent",
  "run_id": "ca139f36-c3f7-47a9-b45e-6cfa395b5e63",
  "title": "IncidentPilot: Features are stale, 4 August 2026",
- "origin": "IncidentPilot, first agent (removed, see D-027), synthetic incident on the Pushgateway profile. License: this repository's.",
+ "origin": "Stored by the first IncidentPilot agent, which has since been replaced. The incident was staged by a script. MIT License.",
  "outcome": "Unsupported. The answer says that Prometheus confirmed a value, but no query returned one.",
  "notes": [
   "The recording holds only what the tools returned. The tool names are recognized from the outputs; the inputs, times and costs are lost."

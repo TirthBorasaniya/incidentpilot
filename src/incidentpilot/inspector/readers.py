@@ -177,7 +177,7 @@ def read_run(path: Path) -> Run:
     Parameters
     ----------
     path : Path
-        JSON file with `format`, `run_id`, `title`, `origin`, `outcome`, `notes`,
+        JSON file with `format`, `run_id`, `title`, `origin`, `url`, `outcome`, `notes`,
         `question_name`, `reference_name` and `recording`.
 
     Returns
@@ -202,4 +202,5 @@ def read_run(path: Path) -> Run:
         notes=tuple(data.get("notes", [])),
         question_name=data.get("question_name", "question"),
         reference_name=data.get("reference_name", "reference text"),
+        url=data.get("url", ""),
     )

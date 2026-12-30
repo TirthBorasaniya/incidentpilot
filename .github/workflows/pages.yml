@@ -1,0 +1,50 @@
+name: Pages
+
+# publishes the example page of the run inspector. GitHub Pages must be enabled once with "GitHub
+# Actions" as its source.
+on:
+  push:
+    branches: [main]
+    paths:
+      - examples/runs/**
+      - src/incidentpilot/inspector/**
+      - scripts/inspect_run.py
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# a deployment that has started is finished, never cancelled halfway
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # the inspector uses only the standard library, so nothing is installed
+      - name: Write the page
+        run: python3 scripts/inspect_run.py --output site/index.html
+        env:
+          PYTHONPATH: src
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

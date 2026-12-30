@@ -69,11 +69,14 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, default=REPO_ROOT / ".tmp" / "inspector.html")
     args = parser.parse_args()
 
+    licenses = ""
     if args.incident:
         runs_list = [read_stored_incident(args.incident, args.database)]
+    elif args.runs:
+        runs_list = [read_run(path) for path in args.runs]
     else:
-        paths_list = args.runs or [EXAMPLES_DIR / name for name in EXAMPLES_LIST]
-        runs_list = [read_run(path) for path in paths_list]
+        runs_list = [read_run(EXAMPLES_DIR / name) for name in EXAMPLES_LIST]
+        licenses = (EXAMPLES_DIR / "LICENSES.md").read_text(encoding="utf-8")
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(render_page(runs_list), encoding="utf-8")
+    args.output.write_text(render_page(runs_list, licenses), encoding="utf-8")
     print(f"Wrote {len(runs_list)} runs to {args.output}")

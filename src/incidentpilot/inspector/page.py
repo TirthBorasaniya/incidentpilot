@@ -28,6 +28,7 @@ from incidentpilot.inspector.statements import split_statements
 # ============= Constants =============
 
 ASSETS_DIR = Path(__file__).parent / "assets"
+PROJECT_URL = "https://github.com/TirthBorasaniya/incidentpilot"
 PREVIEW_CHARS = 90
 # a step with a text this short is open from the start
 SHORT_CHARS = 300
@@ -357,12 +358,14 @@ class RunPage:
             self.button(f"Step {step.number}: {visible(step.name)}", "label observed", step.number)
             for step in unused_list
         )
-        facts_list = [("Result", self.run.outcome), ("Source", self.run.origin)]
-        facts_list += [("Missing", note) for note in self.run.notes]
+        # any other address in a recording, such as javascript:, stays out of the page
+        o_link = self.run.url.startswith("https://")
+        link = f' <a href="{visible(self.run.url)}">Original</a>' if o_link else ""
+        facts_list = [("Result", visible(self.run.outcome))]
+        facts_list.append(("Source", visible(self.run.origin) + link))
+        facts_list += [("Missing", visible(note)) for note in self.run.notes]
         facts = "\n".join(
-            f"<div><dt>{name}</dt><dd>{visible(text)}</dd></div>"
-            for name, text in facts_list
-            if text
+            f"<div><dt>{name}</dt><dd>{html}</dd></div>" for name, html in facts_list if html
         )
         steps = "\n".join(self.step(step) for step in self.run.steps if step.kind != SAID)
         return (
@@ -388,7 +391,21 @@ def hash_source(text: str) -> str:
     return f"'sha256-{base64.b64encode(hashlib.sha256(text.encode()).digest()).decode()}'"
 
 
-def render_page(runs_list: Sequence[Run]) -> str:
+def footer(licenses: str) -> str:
+    """One-line helper naming the project and, when there are any, the licenses of the runs."""
+    texts = (
+        '<details class="licenses"><summary>Sources and licenses of these runs</summary>'
+        f"<pre>{visible(licenses)}</pre></details>\n"
+        if licenses
+        else ""
+    )
+    return (
+        f'<footer>\n<p>Written by the run inspector of <a href="{PROJECT_URL}">IncidentPilot</a>, '
+        f"MIT License.</p>\n{texts}</footer>\n"
+    )
+
+
+def render_page(runs_list: Sequence[Run], licenses: str = "") -> str:
     """
     Write the page.
 
@@ -396,6 +413,8 @@ def render_page(runs_list: Sequence[Run]) -> str:
     ----------
     runs_list : Sequence[Run]
         Runs in the order of the page. The first one is shown when the page opens.
+    licenses : str
+        Sources and licenses of the runs, for a page that is published.
 
     Returns
     -------
@@ -419,10 +438,12 @@ def render_page(runs_list: Sequence[Run]) -> str:
         '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
         f'<meta http-equiv="Content-Security-Policy" content="{policy}">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+        '<meta name="description" content="Shows for each statement of an AI agent where its words '
+        'come from: a result, a manual, the question, or nothing earlier.">\n'
         "<title>Where does each statement come from?</title>\n"
         f"<style>{style}</style>\n</head>\n<body>\n"
         + intro.replace("<!-- runs -->", links)
-        + f"<main>\n{sections}\n</main>\n"
+        + f"<main>\n{sections}\n</main>\n{footer(licenses)}"
         '<button type="button" id="back" hidden>Back to the statement</button>\n'
         '<p id="said" role="status" class="hidden"></p>\n'
         f"<script>{script}</script>\n</body>\n</html>\n"

@@ -19,14 +19,15 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
-header, main { max-width: 1280px; margin: 0 auto; padding: 0 20px; }
+header, main, footer { max-width: 1280px; margin: 0 auto; padding: 0 20px; }
 header { padding-top: 24px; }
 h1 { font-size: 24px; margin: 0 0 6px; }
 h2 { font-size: 19px; margin: 20px 0 8px; }
 h3 { font-size: 15px; margin: 0 0 8px; }
 h4 { font-size: 13px; margin: 16px 0 4px; color: var(--soft); font-weight: 600; }
 p { margin: 0; }
-header > p { max-width: 78ch; }
+header > p { max-width: 90ch; margin-bottom: 6px; }
+a { color: inherit; }
 small { font-size: 12px; color: var(--soft); font-weight: 400; }
 button { font: inherit; color: inherit; text-align: left; cursor: pointer; }
 :focus-visible { outline: 3px solid var(--question); outline-offset: 2px; }
@@ -76,6 +77,11 @@ button.label:hover { border-color: currentColor; }
 pre { margin: 0; padding: 8px 10px; border-top: 1px solid var(--line); font: 12px/1.6 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 [data-p].on { background: var(--chosen); color: var(--chosen-ink); border-radius: 2px; }
 #back { display: none; }
+
+footer { margin-top: 32px; padding-top: 14px; padding-bottom: 32px; border-top: 1px solid var(--line); font-size: 13px; color: var(--soft); }
+.licenses { margin-top: 8px; }
+.licenses summary { cursor: pointer; }
+.licenses pre { border: 1px solid var(--line); border-radius: 6px; margin-top: 8px; padding: 12px 14px; background: var(--card); color: var(--ink); }
 
 @media (max-width: 800px) {
   .columns, .legend { grid-template-columns: minmax(0, 1fr); }

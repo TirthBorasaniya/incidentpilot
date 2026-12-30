@@ -2,7 +2,7 @@
  "format": "incidentpilot-first-agent",
  "run_id": "7b4df91a-d78b-4eac-9c9f-f953ec9c291c",
  "title": "IncidentPilot: Retraining job failed, 4 August 2026",
- "origin": "IncidentPilot, first agent (removed, see D-027), synthetic incident on the Pushgateway profile. License: this repository's.",
+ "origin": "Stored by the first IncidentPilot agent, which has since been replaced. The incident was staged by a script. MIT License.",
  "outcome": "Wrong. The answer blames memory. In this scenario the training diverged (retraining_loss_divergence).",
  "notes": [
   "The recording holds only what the tools returned. The tool names are recognized from the outputs; the inputs, times and costs are lost."

@@ -41,9 +41,9 @@ class Run:
     """
     A run and what is known about it.
 
-    `origin` names the source and its license, `outcome` what is known about the result, and
-    `notes` what the recording lacks. `question_name` and `reference_name` are the words for the
-    question and the reference text on the page, for example "alert" and "runbook".
+    `origin` names the source and its license, `url` the original, `outcome` what is known about
+    the result, and `notes` what the recording lacks. `question_name` and `reference_name` are the
+    words for the question and the reference text on the page, for example "alert" and "runbook".
     """
 
     run_id: str
@@ -54,3 +54,4 @@ class Run:
     notes: tuple[str, ...] = ()
     question_name: str = "question"
     reference_name: str = "reference text"
+    url: str = ""
