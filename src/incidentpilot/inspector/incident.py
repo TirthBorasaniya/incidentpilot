@@ -281,7 +281,9 @@ def outcome_text(incident: dict[str, Any], state: dict[str, Any]) -> str:
             f"Diagnosis {diagnosis['root_cause_category']}, {diagnosis['confidence']} confidence."
         )
     if proposal := state.get("proposal"):
-        parts_list.append(f"Proposed {action_text(proposal)}.")
+        o_escalated = proposal["action"] == "escalate"
+        reason = f": {proposal['rationale'].rstrip('.')}" if o_escalated else ""
+        parts_list.append(f"Proposed {action_text(proposal)}{reason}.")
     if approval := state.get("approval"):
         parts_list.append(f"Decision {approval.get('decision')}.")
     if execution := state.get("execution"):

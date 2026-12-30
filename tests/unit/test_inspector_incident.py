@@ -313,6 +313,33 @@ def test_a_run_without_a_usable_reply_shows_the_text_of_the_program(tmp_path):
     assert "escalated" in run.outcome
 
 
+@pytest.mark.parametrize(
+    ("state", "outcome"),
+    [
+        (
+            {
+                "proposal": {"action": "restart_service", "params": {"service": "redis"}},
+                "approval": {"decision": "approve"},
+                "execution": {"ok": True},
+                "verification": {"recovered": False},
+            },
+            'Proposed restart_service {"service": "redis"}. Decision approve. Executed. '
+            "Not recovered.",
+        ),
+        (
+            {"proposal": {"action": "escalate", "params": {}, "rationale": "budget exhausted."}},
+            "Proposed escalate: budget exhausted.",
+        ),
+    ],
+)
+def test_the_outcome_tells_what_happened_after_the_proposal(state, outcome):
+    """The decision, the execution and the check are named, and an escalation gives its reason,
+    because the program may escalate without asking the model."""
+    incident = {"id": "inc-3", "alert_name": "ServiceDown", "status": "x", "state_json": state}
+
+    assert read_incident(incident, []).outcome == f"Status x. {outcome}"
+
+
 def test_an_incident_that_stopped_early_can_be_read():
     """An alert without an investigation gives a page with the alert alone."""
     run = read_incident({"id": "inc-2", "alert_name": "ServiceDown", "status": "failed"}, [])
