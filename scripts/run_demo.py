@@ -1,5 +1,5 @@
 """Run the end-to-end demo: inject a fault, show the diagnosis and approval card, approve,
-and show the recovery and the postmortem. Needs the sandbox and the agent running."""
+and show the recovery. Needs the sandbox and the agent running."""
 
 import argparse
 

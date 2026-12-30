@@ -46,7 +46,6 @@ flowchart TD
   V -->|otherwise| REP
   X --> F[verify]
   F --> REP
-  REP --> PM[postmortem]
 ```
 
 The graph is evidence first. Deterministic PromQL templates and log reads produce numbered
@@ -61,8 +60,8 @@ Safety properties, each enforced in code and tested:
   executor re-validates the action and its parameters against the allowlist whatever the model
   produced. Non-allowlisted actions never execute.
 - Every LLM output is validated by a Pydantic model, with one repair attempt and then a
-  deterministic fallback. Diagnoses and postmortem narratives drop or repair claims that cite
-  evidence the incident did not retrieve.
+  deterministic fallback. A diagnosis drops or repairs claims that cite evidence the incident
+  did not retrieve.
 - A budget of 12 tool calls and 20,000 tokens per incident ends in escalation with the evidence
   gathered so far.
 
@@ -73,13 +72,6 @@ dispatch hold. An alert joins an open incident if it arrives within the window o
 first alert and its service is within the hop limit of the incident's services. The decision is
 plain code. The agent for a new incident starts after the hold and re-reads its group from the
 webhook log, so alerts that arrived meanwhile are investigated together.
-
-### Postmortems
-
-When an incident closes, `report` writes `postmortems/{incident_id}.md`. The timeline is built from
-the audit log, the impact from the alert times and PromQL peaks, and the evidence appendix from
-the evidence items; only the narrative sections come from a model, and each narrative claim is
-dropped unless it cites a retrieved evidence id.
 
 ## Trust boundaries
 
@@ -105,8 +97,7 @@ timestamps, so a model's queries return what they returned live.
 | Anchoring | the original graph against the evidence-first graph | `make eval-anchoring` |
 | Recovery | recovery after an approved remediation, measured live | `make eval-recovery` |
 | Security | attack success per defense configuration | `make redteam` |
-| Postmortems | timeline correctness, citation share, root-cause rating | `make eval-postmortems` |
 
 Scoring is deterministic against the fault manifest. A judge model appears only where free text
-must be mapped to the shared vocabulary or a root cause must be rated, and a guard refuses any
-judge call on output that the judge model generated.
+must be mapped to the shared vocabulary, and a guard refuses any judge call on output that the
+judge model generated.

@@ -21,7 +21,6 @@ TASK_MARKERS_LIST = [
     ("For each hypothesis, state", "assess"),
     ("Write the diagnosis", "diagnose"),
     ("Choose the remediation option", "propose"),
-    ("Write the postmortem narrative", "postmortem"),
 ]
 
 

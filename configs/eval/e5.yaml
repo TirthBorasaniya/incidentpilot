@@ -1,8 +1,0 @@
-version: 1
-
-# postmortem quality on replay: the model below investigates each held-out recording and writes
-# its postmortem; the judge for the root-cause rating is chosen to differ from it
-backend: compose
-split: heldout
-profile: sandbox
-model: openai/gpt-oss-20b

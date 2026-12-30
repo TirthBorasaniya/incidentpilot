@@ -1,6 +1,6 @@
 """End-to-end demonstration: inject one fault into the live sandbox, wait for the agent's
 diagnosis and approval card, let a human approve it in Slack (or approve it through the admin
-endpoint), then show the recovery and where the postmortem was written."""
+endpoint), then show the recovery."""
 
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -80,7 +80,7 @@ def summarize_incident(incident: dict) -> list[str]:
     Returns
     -------
     lines_list : list[str]
-        Status, diagnosis, proposal and postmortem location.
+        Status, diagnosis and proposal.
     """
     state = incident.get("state_json") or {}
     diagnosis = state.get("diagnosis") or {}
@@ -93,8 +93,6 @@ def summarize_incident(incident: dict) -> list[str]:
         )
     if proposal:
         lines_list.append(f"  proposal: {proposal.get('action')} {proposal.get('params') or {}}")
-    if state.get("postmortem_path"):
-        lines_list.append(f"  postmortem: {state['postmortem_path']}")
     return lines_list
 
 

@@ -13,8 +13,7 @@ log, and its read-only tools are also exposed as an MCP server.
 
 It runs against a sandboxed ML serving stack with real services, real metrics,
 real logs, and a fault injector that records ground truth, in Docker Compose.
-Related alerts are grouped into one incident, every closed
-incident gets an evidence-cited postmortem, and a red-team suite measures how
+Related alerts are grouped into one incident, and a red-team suite measures how
 well each defense layer holds. A Pushgateway profile with synthetic metrics
 remains available as a deterministic mode.
 
@@ -51,11 +50,11 @@ flowchart LR
 | Component | Role |
 |---|---|
 | `src/incidentpilot/api` | Alertmanager webhook receiver, incident API, admin approval endpoint, executor service |
-| `src/incidentpilot/graph` | Evidence-first LangGraph agent, structured outputs, citation validator, approval service, alert correlation, postmortems |
+| `src/incidentpilot/graph` | Evidence-first LangGraph agent, structured outputs, citation validator, approval service, alert correlation |
 | `src/incidentpilot/tools` | PromQL, log, retrieval, Slack, action validation, the executor and the log reader |
 | `src/incidentpilot/retrieval` | Runbook and incident-memory indexing, hybrid dense and sparse search |
 | `src/incidentpilot/replay` | Snapshot recorder and replay backend for recorded incidents |
-| `src/incidentpilot/eval` | Fault manifest, scoring, and the harnesses for the benchmark, recovery, red-team, anchoring and postmortem evaluations |
+| `src/incidentpilot/eval` | Fault manifest, scoring, and the harnesses for the benchmark, recovery, red-team and anchoring evaluations |
 | `src/incidentpilot/mcp_server.py` | MCP server over stdio and streamable HTTP |
 | `sandbox/` | The target system: model server, feature worker, retraining job, drift monitor, traffic generator, fault injector |
 | `runbooks/` | 24 runbooks with front matter (`id`, `alerts`, `root_cause_category`, `allowed_actions`, `verification_query`) |
@@ -98,7 +97,7 @@ To run the sandbox target system instead, start it with `make sandbox-up`.
 `make sandbox-down` stops it. With the sandbox and the agent running, `make demo`
 injects one fault (`FAULT=F3` by default), shows the diagnosis and the approval
 card, waits for a click in Slack (`APPROVE=auto` approves through the admin
-endpoint instead), and then shows the recovery and the postmortem.
+endpoint instead), and then shows the recovery.
 `make record-demo` records that run with `scripts/record_demo.sh`, which needs
 `asciinema` and writes `docs/demo.cast`, and `docs/demo.gif` when `agg` is installed.
 All stacks publish ports on `127.0.0.1` only.
@@ -231,17 +230,6 @@ after the hold and re-reads its group from the webhook log, so alerts that arriv
 in later webhooks are investigated with it, and the diagnosis names the root alert
 and the symptom alerts. Redis down and the serving errors it causes form one
 incident, while the advisory drift-monitor alert stays separate.
-
-### Postmortems
-
-When an incident closes, resolved, escalated, rejected or expired, `report` writes
-`postmortems/{incident_id}.md` and links it in the Slack thread. The sections are
-Summary, Impact, Timeline in UTC, Root cause, Detection, Resolution, Action items
-and Evidence appendix. The timeline is built from the audit log, the impact from
-the alert times and PromQL peaks of latency and error ratio over the incident, and
-the appendix from the evidence items. Only the narrative comes from a model, with
-the evidence delimited as untrusted, and a narrative claim without a valid evidence
-id is dropped and counted. Failing to write a postmortem never fails the incident.
 
 ### Webhook defenses
 
@@ -383,12 +371,10 @@ evidence-first graph's structured output is scored with no model in the path.
 The one model in any scoring path is the judge (`judge_model` in
 `configs/models.yaml`). It maps the original graph's free-text diagnosis onto
 the shared category and action vocabulary, so that the baseline and anchoring
-runs can score it, which is a classification and not a rating of correctness; and
-in the postmortem evaluation it rates a postmortem's root cause against the
-manifest. A guard in `incidentpilot.eval.judge` refuses every judge call when the
-judge model also generated the text it is asked about, the baseline and anchoring
-runs check this before they start, and the postmortem evaluation takes the first of
-`judge_model` and `judge_fallback_models` that did not write the postmortem.
+runs can score it, which is a classification and not a rating of correctness. A
+guard in `incidentpilot.eval.judge` refuses every judge call when the judge model
+also generated the text it is asked about, and the baseline and anchoring runs
+check this before they start.
 
 **Runbook index** (`make index`). Indexes the runbooks and writes
 `results/index_stats.json` with the corpus statistics.
@@ -454,16 +440,8 @@ Writes `results/e1_incident_benchmark.json`.
 <!-- results:e3_security:start -->
 <!-- results:e3_security:end -->
 
-**Postmortem quality** (`make eval-postmortems`). Replays the held-out incidents, writes
-a postmortem for each, and scores the timeline as an exact match of its time and event
-pairs against the audit log, the share of generated narrative claims that cite valid
-evidence, and a judge rating of the root cause. Writes `results/e5_postmortems.json`.
-
-<!-- results:e5_postmortems:start -->
-<!-- results:e5_postmortems:end -->
-
 `make eval` runs the evaluations that need only recorded incidents: the anchoring
-comparison, the postmortem evaluation, the red-team suite and the benchmark.
+comparison, the red-team suite and the benchmark.
 
 Held-out incidents must not influence prompts. Freeze prompts before running
 the held-out evaluations.
@@ -498,8 +476,6 @@ set.
 - Correlation depends on the declared topology: a service that is not declared
   groups only with itself, and the dispatch hold adds its length to the time to
   diagnosis.
-- The judge model is also one of the compared models, so the postmortem evaluation
-  uses a fallback judge for postmortems that it wrote.
 - The sandbox was written without being started in the environment that produced this
   repository, so the first bring-up is also its first run.
 - Free-tier Groq rate limits constrain the larger models; the response cache
@@ -514,6 +490,7 @@ These parts were removed on 30 December 2026. Their code stays in the history:
 | Part | Reason | Decision |
 |---|---|---|
 | Kubernetes target | It was never started on a cluster, and the restart it expected could not repair two of its faults | D-024 |
+| Postmortems and their evaluation | A second model text about the same incident, whose citations were checked only for existing evidence ids | D-025 |
 
 
 ## Repository layout
@@ -526,7 +503,6 @@ configs/             allowlists, executor, models, topology, retrieval, PromQL t
 scripts/             command-line entry points for the make targets, and the demo script
 tests/               unit and integration tests, and the red-team payloads in tests/redteam
 docs/                architecture overview and the runbook authoring guide
-postmortems/         postmortems written when incidents close
 results/             JSON artifacts written by the evaluation scripts
 DECISIONS.md         every significant design choice with the alternatives considered
 ```

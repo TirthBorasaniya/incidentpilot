@@ -28,7 +28,6 @@ STATE_JSON_KEYS_LIST = [
     "llm_calls",
     "slack_thread_ts",
     "approval_requested_at",
-    "postmortem_path",
     "status",
 ]
 

@@ -1,4 +1,4 @@
-"""Evidence-citation validation for diagnoses and postmortem narratives."""
+"""Evidence-citation validation for diagnoses."""
 
 from incidentpilot.graph.schemas import Claim, Diagnosis
 

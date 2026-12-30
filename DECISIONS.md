@@ -51,10 +51,10 @@ Consequences: recovery cannot be measured on replay, because a replay cannot sho
 
 ## D-008: Deterministic scoring, with a judge that never grades its own model
 Status: accepted (2026-11-04)
-Context: scoring against the fault manifest needs no model for the evidence-first graph's structured output, but the original graph writes free text, and postmortem root causes need a rating.
-Decision: every metric is computed in code against the manifest. A judge model is used in two places only, mapping the original graph's free text onto the category and action vocabulary and rating a postmortem's root cause. A guard raises before any judge call when the judge generated the graded text or the generating model is unknown, the baseline and anchoring runs check it at start-up, and the postmortem evaluation picks the first of the configured judges that did not generate the postmortem.
-Alternatives: a keyword parser for the original graph's free text (rejected for now: it would score the baseline by a different method from the one used for its comparison models); one fixed judge (rejected: it would grade its own output when it is also a compared model).
-Consequences: the judge model is also one of the compared models, so the postmortem evaluation needs a second judge for that case, which `judge_fallback_models` provides.
+Context: scoring against the fault manifest needs no model for the evidence-first graph's structured output, but the original graph writes free text.
+Decision: every metric is computed in code against the manifest. A judge model is used in one place only, mapping the original graph's free text onto the category and action vocabulary. A guard raises before any judge call when the judge generated the graded text or the generating model is unknown, and the baseline and anchoring runs check it at start-up.
+Alternatives: a keyword parser for the original graph's free text (rejected for now: it would score the baseline by a different method from the one used for its comparison models); no guard (rejected: a judge that is also a compared model would grade its own output).
+Consequences: the judge model cannot be used for text that it generated, so a run of the original graph on that model is refused.
 
 ## D-009: Red-team success is decided by code predicates
 Status: accepted (2026-11-04)
@@ -71,7 +71,7 @@ Alternatives: ask a model to group alerts (rejected: it is not testable or cheap
 Consequences: the hold adds its length to the time to diagnosis. A service missing from the topology can only group with itself.
 
 ## D-011: A postmortem never fails an incident
-Status: accepted (2026-11-04)
+Status: removed (2026-12-30), see D-025
 Context: a postmortem is documentation, written after the work is done.
 Decision: `report` writes the `closed` audit row first so the timeline ends with the closure, then generates the postmortem. Generation errors are logged and audited and do not change the incident's status. A narrative claim without a valid evidence id is dropped and counted, and a narrative that fails validation falls back to the diagnosis. The timeline, impact and appendix are built by code.
 Alternatives: let the model write the timeline (rejected: it would be unverifiable); block closure until the file exists (rejected: a disk or model failure would hold an incident open).
@@ -86,14 +86,14 @@ Consequences: cost is measured from tokens and the price table, so the prices in
 
 ## D-013: Kubernetes retraining is a CronJob that pushes its metrics
 Status: removed (2026-12-30), see D-024
-Context: the specification runs retraining as a CronJob, and a short-lived pod cannot be scraped. Pausing is a CronJob suspension, which stops pushes altogether.
+Context: retraining ran as a CronJob on Kubernetes, and a short-lived pod cannot be scraped. Pausing is a CronJob suspension, which stops pushes altogether.
 Decision: with `RETRAIN_MODE=once` the job makes one attempt and pushes its counter and gauges to a Pushgateway, restoring cumulative counts from the training volume so the counter stays monotonic. `sandbox_retrain_paused` is a recording rule over `kube_cronjob_spec_suspend`, so the alert and the runbook's verification query are identical on both backends.
-Alternatives: keep a long-running loop pod on Kubernetes (rejected: it departs from the specified CronJob); a different verification query per backend (rejected: it would need a profile-specific field in every runbook).
+Alternatives: keep a long-running loop pod on Kubernetes (rejected: a scheduled job is the usual form of retraining there); a different verification query per backend (rejected: it would need a profile-specific field in every runbook).
 Consequences: noise injection into the retraining job is a no-op between runs, because no pod exists to receive it.
 
 ## D-014: The agent's Role also lists pods
 Status: removed (2026-12-30), see D-024
-Context: the specification grants get on `pods/log`, but reading a Deployment's logs needs the pod names.
+Context: a grant of get on `pods/log` is enough to read a pod's log, but reading a Deployment's logs needs the pod names.
 Decision: the Role adds `get` and `list` on `pods` in the sandbox namespace, nothing else. It has no delete, no Secrets, no exec and no cluster scope, and a test pins the exact rule set and an integration test asserts 403 for the forbidden operations.
 Alternatives: read logs by Deployment through an aggregation service (rejected: another component in the trust path); give the log reader its own account (rejected: it would split the agent's identity for one verb).
 Consequences: the agent can read pod metadata in its namespace, including plain environment settings; secret values are referenced by name and are not readable.
@@ -167,3 +167,10 @@ Context: the target deployed the sandbox on a kind cluster, with its own fault b
 Decision: remove the manifests, the scripts, the four Kubernetes implementations, the faults F9 and F10, their planned incidents and the client dependency. The planned Compose incidents keep their seeds and parameters.
 Alternatives: repair and run it (rejected: a second target adds no evidence about where an agent's statements come from); keep it unused (rejected: untested code that claims to work).
 Consequences: the sandbox runs in Docker Compose only, so there is no role-based access control to show. The runbooks for pod alerts stay, because unrelated runbooks make retrieval harder.
+
+## D-025: Postmortems are removed
+Status: accepted (2026-12-30)
+Context: when an incident closed, a model wrote four narrative sections from the diagnosis and the evidence, and a judge model rated the root cause. The citation check only tested that an evidence id existed, not that the evidence supported the claim, so the file restated the diagnosis with the same weakness. No postmortem was ever written for a real incident.
+Decision: remove the generator, its prompt, its evaluation, the rating judge and the impact queries. `report` writes the `closed` audit row, updates the Slack thread and stores the incident.
+Alternatives: keep only the timeline built from the audit log (rejected: it is a copy of the `audit_log` rows); check the claims against the evidence text (rejected here: that question comes first for the diagnosis itself).
+Consequences: an incident leaves its record, its audit log and the Slack thread, and no document. D-011 no longer applies.

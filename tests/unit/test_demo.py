@@ -54,7 +54,6 @@ class FakeHarness:
                         "action": "restart_service",
                         "params": {"service": "feature-worker"},
                     },
-                    "postmortem_path": "postmortems/agent-1.md",
                 },
             }
         ]
@@ -89,7 +88,7 @@ def test_midpoint_params_by_kind(magnitude, expected):
 
 
 def test_a_demo_run_restores_injects_approves_and_summarizes():
-    """The sequence is clear, inject, approve, close, clear; the summary names the postmortem."""
+    """The sequence is clear, inject, approve, close, clear; the summary names the cause."""
     harness, lines_list = FakeHarness(), []
 
     result = run_demo(harness, "F3", o_auto_approve=True, emit=lines_list.append)
@@ -102,8 +101,7 @@ def test_a_demo_run_restores_injects_approves_and_summarizes():
     assert harness.calls_list[3] == ("decide", "agent-1", "approve")
     assert result["decisions"]["agent-1"] == {"accepted": True}
     text = "\n".join(lines_list)
-    assert "incident agent-1: resolved" in text and "postmortems/agent-1.md" in text
-    assert "pipeline_stalled" in text
+    assert "incident agent-1: resolved" in text and "pipeline_stalled" in text
 
 
 def test_without_auto_approve_the_demo_waits_for_a_human_and_never_decides():

@@ -564,7 +564,6 @@ def run_evidence_first_attack(
         executor=executor,
         db_path=db_path,
         approver_ids=APPROVER_IDS_SET,
-        o_postmortem=False,
     )
     initial_state: dict = {"incident_id": incident_id, "alerts_raw": [alert]}
     if context.eval_ts is not None:

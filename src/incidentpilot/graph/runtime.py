@@ -91,7 +91,6 @@ def build_live_deps(
         memory_writer=build_memory_writer(settings),
         db_path=settings.db_path,
         approver_ids=settings.approver_id_set(),
-        postmortem_dir=settings.postmortem_dir,
     )
     if trace is not None:
         deps.trace = trace

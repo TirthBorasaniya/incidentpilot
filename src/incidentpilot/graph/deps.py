@@ -2,7 +2,6 @@
 checkpointed state stays plain JSON."""
 
 from dataclasses import dataclass, field
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -23,8 +22,6 @@ class GraphDeps:
     `notifier` provides the Slack calls of `tools.slack.SlackNotifier`; None skips Slack.
     `executor` provides `execute(incident_id, action, params, approver, o_dry_run)`.
     `memory_writer(incident_id, memory_dict)` stores incident memory; None skips it.
-    `postmortem_dir` is where `report` writes the postmortem, or None to skip it;
-    `postmortem_end_ts` is the instant until which impact is measured (now when None).
     """
 
     llm_client: LLMClient
@@ -41,9 +38,6 @@ class GraphDeps:
     approver_ids: frozenset[str] = frozenset()
     verify_poll_seconds: float = 15.0
     verify_timeout_seconds: float = 600.0
-    postmortem_dir: Path | None = None
-    o_postmortem: bool = True
-    postmortem_end_ts: datetime | None = None
 
 
 def graph_deps(config: RunnableConfig) -> GraphDeps:

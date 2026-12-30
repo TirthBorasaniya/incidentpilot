@@ -209,8 +209,6 @@ class SlackNotifier:
                 f"*Verification:* recovered={verification.get('recovered')} "
                 f"after {verification.get('polls')} polls"
             )
-        if state.get("postmortem_path"):
-            lines_list.append(f"*Postmortem:* `{state['postmortem_path']}`")
         text = "\n".join(lines_list)
         if thread_ts is None:
             self.post(text, blocks=[*diagnosis_blocks(state), section(text)])

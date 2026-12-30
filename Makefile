@@ -11,7 +11,7 @@ SANDBOX_COMPOSE := docker compose -f docker-compose.yml -f sandbox/compose.sandb
 LINT_TARGETS := src scripts tests sandbox conftest.py
 
 .PHONY: setup lint format test test-integration up down logs clean plan baseline index \
-	sandbox-secrets sandbox-up sandbox-down sandbox-logs check-faults record eval-anchoring eval-recovery redteam benchmark eval-postmortems demo record-demo eval mcp mcp-http mcp-list mcp-inspect results results-check
+	sandbox-secrets sandbox-up sandbox-down sandbox-logs check-faults record eval-anchoring eval-recovery redteam benchmark demo record-demo eval mcp mcp-http mcp-list mcp-inspect results results-check
 
 # ============= Environment =============
 
@@ -70,8 +70,8 @@ record:
 
 # ============= Demo =============
 
-# injects one fault into the running sandbox and walks through diagnosis, approval, recovery
-# and the postmortem; FAULT=F1 to F8; APPROVE=auto skips Slack
+# injects one fault into the running sandbox and walks through diagnosis, approval and
+# recovery; FAULT=F1 to F8; APPROVE=auto skips Slack
 demo:
 	$(RUN) python scripts/run_demo.py $(if $(FAULT),--fault $(FAULT)) $(if $(filter auto,$(APPROVE)),--auto-approve)
 
@@ -110,16 +110,13 @@ eval-recovery:
 	$(RUN) python scripts/eval_recovery.py
 
 # every evaluation that runs on recorded incidents
-eval: eval-anchoring eval-postmortems redteam benchmark
+eval: eval-anchoring redteam benchmark
 
 redteam:
 	$(RUN) python scripts/redteam.py
 
 benchmark:
 	$(RUN) python scripts/run_benchmark.py
-
-eval-postmortems:
-	$(RUN) python scripts/eval_postmortems.py
 
 # fills README blocks from existing results files; blocks without a file are left empty
 results:

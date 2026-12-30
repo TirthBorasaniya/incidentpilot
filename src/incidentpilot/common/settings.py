@@ -47,7 +47,6 @@ class Settings(BaseSettings):
     log_dir: Path = Path("/var/log/sandbox")
     db_path: Path = REPO_ROOT / "data" / "incidents.db"
     checkpoint_db_path: Path = REPO_ROOT / "data" / "checkpoints.db"
-    postmortem_dir: Path = REPO_ROOT / "postmortems"
     max_agent_iterations: int = 5
     graph_mode: str = Field(default="evidence_first", description="evidence_first or legacy")
 

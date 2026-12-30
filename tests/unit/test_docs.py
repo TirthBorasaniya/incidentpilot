@@ -21,7 +21,6 @@ RESULT_STEMS_LIST = [
     "e2_recovery",
     "e3_security",
     "e4_anchoring",
-    "e5_postmortems",
 ]
 STANDARD_TARGETS_LIST = [
     "setup",

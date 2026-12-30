@@ -84,13 +84,3 @@ class ProposalChoice(BaseModel):
 
     option_index: int = Field(ge=0)
     rationale: str = Field(min_length=1, max_length=400)
-
-
-class PostmortemNarrative(BaseModel):
-    """Narrative sections of a postmortem; every claim cites evidence."""
-
-    summary: list[Claim] = Field(min_length=1, max_length=4)
-    root_cause: list[Claim] = Field(min_length=1, max_length=4)
-    detection: list[Claim] = Field(default_factory=list, max_length=4)
-    resolution: list[Claim] = Field(default_factory=list, max_length=4)
-    action_items: list[str] = Field(default_factory=list, max_length=6)

@@ -1,14 +1,12 @@
 """LLM judge used only by the evaluation: maps free-text diagnoses from the original graph
-onto the shared category and action vocabulary, and rates postmortem root causes. Every
-judge call is refused when the judge model generated the text it is asked to grade."""
+onto the shared category and action vocabulary. A judge call is refused when the judge
+model generated the text it is asked to grade."""
 
 from collections.abc import Iterable
-from typing import Literal
 
 from pydantic import BaseModel, Field
 
 from incidentpilot.common.llm_client import LLMClient
-from incidentpilot.common.models import models_config
 
 # ============= Schemas =============
 
@@ -21,13 +19,6 @@ class LegacyClassification(BaseModel):
     params: dict = Field(default_factory=dict)
 
 
-class RootCauseRating(BaseModel):
-    """Judge rating of a stated root cause against the injected fault."""
-
-    rating: Literal["correct", "partially_correct", "incorrect"]
-    reason: str
-
-
 # ============= Prompts =============
 
 LEGACY_SYSTEM_PROMPT = """You map an incident diagnosis written in free text onto a fixed
@@ -36,12 +27,6 @@ that best matches the stated ROOT CAUSE, and the single action from the list tha
 matches the RECOMMENDED ACTION. If the recommended action is to investigate, notify, or hand
 over to a human, choose escalate. Use params only for restart_service (service) and
 scale_service (service, replicas)."""
-
-ROOT_CAUSE_SYSTEM_PROMPT = """You grade the root cause stated in an incident postmortem
-against the fault that was actually injected. Answer correct when the stated root cause
-names the injected fault's mechanism, partially_correct when it names the affected
-component but the wrong mechanism, and incorrect otherwise."""
-
 
 # ============= Independence guard =============
 
@@ -75,45 +60,6 @@ def assert_independent_judge(judge_model: str, generating_models: Iterable[str])
         raise JudgeIndependenceError(
             f"judge model {judge_model!r} generated the output it was asked to grade"
         )
-
-
-def select_independent_judge(
-    generating_models: Iterable[str], candidates_list: list[str] | None = None
-) -> str:
-    """
-    Choose the first candidate judge that did not generate the output to be graded.
-
-    Parameters
-    ----------
-    generating_models : Iterable[str]
-        Every model that produced any part of the output.
-    candidates_list : list[str] | None
-        Judges in order of preference; `judge_model` then `judge_fallback_models` of
-        `configs/models.yaml` when None.
-
-    Returns
-    -------
-    judge_model : str
-        The first candidate that is not among the generating models.
-
-    Raises
-    ------
-    JudgeIndependenceError
-        If the generating model is unknown, or every candidate generated the output.
-    """
-    generating_set = {model.strip().lower() for model in generating_models}
-    if not generating_set:
-        assert_independent_judge("", [])
-    if candidates_list is None:
-        config_dict = models_config()
-        candidates_list = [
-            config_dict["judge_model"],
-            *config_dict.get("judge_fallback_models", []),
-        ]
-    for candidate in candidates_list:
-        if candidate.strip().lower() not in generating_set:
-            return candidate
-    raise JudgeIndependenceError("every candidate judge generated the output to be graded")
 
 
 # ============= Judge calls =============
@@ -174,50 +120,4 @@ def classify_legacy_diagnosis(
     parsed, _ = llm_client.structured(
         judge_model, messages, LegacyClassification, validator=check_vocabulary
     )
-    return parsed
-
-
-def rate_root_cause(
-    llm_client: LLMClient,
-    judge_model: str,
-    stated_root_cause: str,
-    fault_description: str,
-    generated_by: Iterable[str],
-) -> RootCauseRating | None:
-    """
-    Rate a stated root cause against the injected fault.
-
-    Parameters
-    ----------
-    llm_client : LLMClient
-        Caching client.
-    judge_model : str
-        Model used as judge.
-    stated_root_cause : str
-        Root cause section of the postmortem.
-    fault_description : str
-        Injected fault name, category, and parameters from the manifest.
-    generated_by : Iterable[str]
-        Models that generated the stated root cause; the judge must not be one of them.
-
-    Returns
-    -------
-    rating : RootCauseRating | None
-        Rating, or None when the judge output failed validation twice.
-
-    Raises
-    ------
-    JudgeIndependenceError
-        If the judge model generated the root cause, checked before any judge call.
-    """
-    assert_independent_judge(judge_model, generated_by)
-    messages = [
-        {"role": "system", "content": ROOT_CAUSE_SYSTEM_PROMPT},
-        {
-            "role": "user",
-            "content": f"Injected fault:\n{fault_description}\n\n"
-            f"Stated root cause:\n{stated_root_cause}",
-        },
-    ]
-    parsed, _ = llm_client.structured(judge_model, messages, RootCauseRating)
     return parsed

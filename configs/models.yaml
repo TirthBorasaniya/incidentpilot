@@ -22,12 +22,9 @@ nodes:
   test_hypotheses: openai/gpt-oss-20b
   diagnose: openai/gpt-oss-20b
   propose: openai/gpt-oss-20b
-  postmortem: openai/gpt-oss-20b
 
-# evaluation judge; never used by the agent itself. A run whose generating model equals the
-# judge takes the first fallback that differs, so a judge never grades its own output
+# evaluation judge; never used by the agent itself, and refused when it generated the text
 judge_model: qwen/qwen3.8-27b
-judge_fallback_models: [openai/gpt-oss-120b]
 
 max_tokens:
   summarize_evidence: 700
@@ -35,4 +32,3 @@ max_tokens:
   test_hypotheses: 500
   diagnose: 900
   propose: 400
-  postmortem: 1200
