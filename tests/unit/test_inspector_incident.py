@@ -318,7 +318,11 @@ def test_a_run_without_a_usable_reply_shows_the_text_of_the_program(tmp_path):
     [
         (
             {
-                "proposal": {"action": "restart_service", "params": {"service": "redis"}},
+                "proposal": {
+                    "action": "restart_service",
+                    "params": {"service": "redis"},
+                    "rationale": "Redis does not answer.",
+                },
                 "approval": {"decision": "approve"},
                 "execution": {"ok": True},
                 "verification": {"recovered": False},
