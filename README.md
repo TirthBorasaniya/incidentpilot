@@ -5,18 +5,18 @@ which metric moved, what the logs say, and which runbook applies. IncidentPilot 
 an on-call agent for an ML serving stack that does that first pass. When Prometheus
 fires an alert, it gathers evidence from live metrics and logs, forms and tests
 hypotheses, retrieves the matching runbook, and posts an evidence-cited diagnosis to
-Slack.
-It proposes one remediation from an allowlist, executes it only after an
-authorized human approves it in Slack, and then checks recovery with the
-verification query of the runbook. Every step is written to an audit log, every
-model call is stored with its input, its reply and the tokens it used, and the
-read-only tools are also exposed as an MCP server.
+Slack. It proposes one remediation from an allowlist, executes it only after an
+authorized person approves it, and then checks recovery with the verification query of
+the runbook. Every step is written to an audit log, every model call is stored with its
+input, its reply and the tokens it used, and the read-only tools are also exposed as an
+MCP server.
 
 It runs against a sandboxed ML serving stack with real services, real metrics,
 real logs, and a fault injector that records ground truth, in Docker Compose.
 Related alerts are grouped into one incident, and a red-team suite measures how
-well each defense layer holds. A Pushgateway profile with synthetic metrics
-remains available as a deterministic mode.
+well each defense layer holds. A [run inspector](#run-inspector) shows where each
+statement of an agent's report comes from. A Pushgateway profile with synthetic
+metrics remains available as a deterministic mode.
 
 More detail: [architecture](docs/architecture.md), [design decisions](DECISIONS.md)
 and the [runbook authoring guide](docs/runbook_authoring.md).
