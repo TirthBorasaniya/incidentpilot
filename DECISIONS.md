@@ -174,3 +174,10 @@ Context: when an incident closed, a model wrote four narrative sections from the
 Decision: remove the generator, its prompt, its evaluation, the rating judge and the impact queries. `report` writes the `closed` audit row, updates the Slack thread and stores the incident.
 Alternatives: keep only the timeline built from the audit log (rejected: it is a copy of the `audit_log` rows); check the claims against the evidence text (rejected here: that question comes first for the diagnosis itself).
 Consequences: an incident leaves its record, its audit log and the Slack thread, and no document. D-011 no longer applies.
+
+## D-026: The incident memory is removed
+Status: accepted (2026-12-30)
+Context: `report` stored every diagnosed incident as a point in a second Qdrant collection, and `retrieve` searched it with the runbook query. The hits went into the state and the incident record, and no prompt and no rule read them.
+Decision: remove the collection, its writer, its search and the `memory_hits` field.
+Alternatives: give the hits to the diagnosis (rejected: an earlier diagnosis is a model's text, so a wrong one would be repeated with a citation, and replayed runs would depend on which incidents ran before them).
+Consequences: every incident is investigated from its own evidence and the runbooks. An `incident-memory` collection left in Qdrant by an earlier version is ignored.

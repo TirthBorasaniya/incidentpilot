@@ -38,7 +38,7 @@ flowchart LR
   API --> G[LangGraph agent]
   G -->|PromQL| PR
   G -->|logs| LG[/JSON log files/]
-  G -->|hybrid search| Q[(Qdrant runbooks and incident memory)]
+  G -->|hybrid search| Q[(Qdrant runbooks)]
   G -->|diagnosis and approval card| SL[Slack, Socket Mode]
   SL -->|approve or reject| G
   G -->|allowlisted action| EX[Executor] --> Sandbox
@@ -52,7 +52,7 @@ flowchart LR
 | `src/incidentpilot/api` | Alertmanager webhook receiver, incident API, admin approval endpoint, executor service |
 | `src/incidentpilot/graph` | Evidence-first LangGraph agent, structured outputs, citation validator, approval service, alert correlation |
 | `src/incidentpilot/tools` | PromQL, log, retrieval, Slack, action validation, the executor and the log reader |
-| `src/incidentpilot/retrieval` | Runbook and incident-memory indexing, hybrid dense and sparse search |
+| `src/incidentpilot/retrieval` | Runbook indexing, hybrid dense and sparse search |
 | `src/incidentpilot/replay` | Snapshot recorder and replay backend for recorded incidents |
 | `src/incidentpilot/eval` | Fault manifest, scoring, and the harnesses for the benchmark, recovery, red-team and anchoring evaluations |
 | `src/incidentpilot/mcp_server.py` | MCP server over stdio and streamable HTTP |
@@ -172,10 +172,8 @@ the SHA-256 of the model, messages and parameters.
 
 Runbooks are chunked and indexed in Qdrant with named vectors: dense
 `BAAI/bge-small-en-v1.5` embeddings and BM25 sparse vectors computed in project
-code, searched together with reciprocal rank fusion through `query_points`. A
-second collection, `incident-memory`, holds one point per closed incident with
-its alerts, evidence summary, diagnosis, action and outcome. Point ids are
-deterministic, so re-indexing is idempotent.
+code, searched together with reciprocal rank fusion through `query_points`. Point
+ids are deterministic, so re-indexing is idempotent.
 
 ### Approval and execution
 
@@ -215,8 +213,7 @@ The executor supports dry-run mode and writes an audit row before and after
 each execution with the incident, action, parameters, approver, result and
 duration. After execution, `verify` polls the runbook's verification query
 every 15 seconds until the alert condition clears for two consecutive polls or
-the window ends. `report` updates the Slack thread, closes the incident record
-and writes the incident to memory.
+the window ends. `report` updates the Slack thread and closes the incident record.
 
 ### Alert correlation
 
@@ -491,6 +488,7 @@ These parts were removed on 30 December 2026. Their code stays in the history:
 |---|---|---|
 | Kubernetes target | It was never started on a cluster, and the restart it expected could not repair two of its faults | D-024 |
 | Postmortems and their evaluation | A second model text about the same incident, whose citations were checked only for existing evidence ids | D-025 |
+| Incident memory | Past incidents were stored and searched, but no step used what the search returned | D-026 |
 
 
 ## Repository layout

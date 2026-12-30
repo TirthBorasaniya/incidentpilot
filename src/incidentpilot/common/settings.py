@@ -43,7 +43,6 @@ class Settings(BaseSettings):
     prometheus_url: str = "http://localhost:9090"
     qdrant_url: str = "http://localhost:6333"
     qdrant_collection: str = "runbooks"
-    qdrant_memory_collection: str = "incident-memory"
     log_dir: Path = Path("/var/log/sandbox")
     db_path: Path = REPO_ROOT / "data" / "incidents.db"
     checkpoint_db_path: Path = REPO_ROOT / "data" / "checkpoints.db"

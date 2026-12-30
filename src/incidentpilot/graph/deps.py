@@ -18,10 +18,9 @@ class GraphDeps:
     """
     Everything nodes use besides state.
 
-    `retriever` provides `search_runbooks(text, k)` and `search_memory(text, k)`.
+    `retriever` provides `search_runbooks(text, k)`.
     `notifier` provides the Slack calls of `tools.slack.SlackNotifier`; None skips Slack.
     `executor` provides `execute(incident_id, action, params, approver, o_dry_run)`.
-    `memory_writer(incident_id, memory_dict)` stores incident memory; None skips it.
     """
 
     llm_client: LLMClient
@@ -31,7 +30,6 @@ class GraphDeps:
     model_override: str | None = None
     notifier: Any = None
     executor: Any = None
-    memory_writer: Any = None
     db_path: Path | None = None
     o_persist: bool = True
     trace: Any = field(default_factory=NullObservation)

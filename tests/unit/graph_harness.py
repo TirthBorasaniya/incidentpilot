@@ -89,9 +89,6 @@ class FakeRetriever:
             for index, runbook_id in enumerate(self.runbook_ids_list[:k])
         ]
 
-    def search_memory(self, text: str, k: int = 3) -> list[dict]:
-        return []
-
 
 def make_deps(tmp_path, replies_dict: dict, runbook_ids_list: list[str], **overrides) -> GraphDeps:
     """Build graph dependencies around scripted doubles."""

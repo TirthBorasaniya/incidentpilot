@@ -1,5 +1,4 @@
-"""Node 12, report: final status, Slack thread update, incident record closure, and the
-incident memory entry."""
+"""Node 12, report: final status, Slack thread update and incident record closure."""
 
 import logging
 
@@ -42,22 +41,9 @@ def final_status(state: dict) -> str:
     return status.DIAGNOSED
 
 
-def memory_entry(state: dict, closing_status: str) -> dict:
-    """One-line helper building the incident memory fields."""
-    diagnosis = state.get("diagnosis") or {}
-    return {
-        "alerts": [alert["alertname"] for alert in state.get("alerts", [])],
-        "evidence_summary": (state.get("evidence_summary") or {}).get("summary", ""),
-        "diagnosis_summary": diagnosis.get("summary", ""),
-        "root_cause_category": diagnosis.get("root_cause_category"),
-        "action": (state.get("proposal") or {}).get("action"),
-        "outcome": closing_status,
-    }
-
-
 def report(state: dict, config: RunnableConfig) -> dict:
     """
-    Close the incident: status, Slack, record, memory.
+    Close the incident: status, Slack, record.
 
     Parameters
     ----------
@@ -85,13 +71,6 @@ def report(state: dict, config: RunnableConfig) -> dict:
             logger.warning(
                 "slack report failed: %s", error, extra={"incident_id": state["incident_id"]}
             )
-
-    if deps.memory_writer is not None and state.get("diagnosis"):
-        try:
-            deps.memory_writer(state["incident_id"], memory_entry(state, closing_status))
-        # memory is an aid to later retrieval; failing to write it must not fail the incident
-        except Exception as error:  # noqa: BLE001
-            logger.warning("incident memory write failed: %s", error)
 
     save_state(deps, final_state, status=closing_status, closed_at=now_iso())
     return {"status": closing_status}

@@ -7,7 +7,6 @@ from incidentpilot.common.llm_client import LLMClient
 from incidentpilot.common.settings import Settings, secret_value
 from incidentpilot.graph.deps import GraphDeps
 from incidentpilot.retrieval.hybrid import HybridRetriever
-from incidentpilot.retrieval.index_incidents import write_incident_memory
 from incidentpilot.retrieval.runbooks import load_runbooks
 from incidentpilot.tools.context import ToolContext, default_tool_context
 from incidentpilot.tools.retrieval import embed_query
@@ -18,34 +17,8 @@ def build_retriever(settings: Settings) -> HybridRetriever:
     return HybridRetriever(
         QdrantClient(url=settings.qdrant_url),
         settings.qdrant_collection,
-        settings.qdrant_memory_collection,
         embed_query,
     )
-
-
-def build_memory_writer(settings: Settings, collection_name: str | None = None):
-    """
-    Build the incident memory writer.
-
-    Parameters
-    ----------
-    settings : Settings
-        Runtime settings.
-    collection_name : str | None
-        Memory collection; the configured one when None.
-
-    Returns
-    -------
-    writer : Callable[[str, dict], str]
-        Writes one incident and returns its point id.
-    """
-    client = QdrantClient(url=settings.qdrant_url)
-    collection = collection_name or settings.qdrant_memory_collection
-
-    def writer(incident_id: str, memory_dict: dict) -> str:
-        return write_incident_memory(client, collection, incident_id, memory_dict, embed_query)
-
-    return writer
 
 
 def build_live_deps(
@@ -88,7 +61,6 @@ def build_live_deps(
         runbook_dict=load_runbooks(),
         notifier=notifier,
         executor=executor,
-        memory_writer=build_memory_writer(settings),
         db_path=settings.db_path,
         approver_ids=settings.approver_id_set(),
     )

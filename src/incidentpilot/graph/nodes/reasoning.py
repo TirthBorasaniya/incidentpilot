@@ -142,7 +142,7 @@ def retrieval_query(state: dict) -> str:
 
 def retrieve(state: dict, config: RunnableConfig) -> dict:
     """
-    Hybrid search over runbooks and incident memory.
+    Hybrid search over the runbooks.
 
     Parameters
     ----------
@@ -154,15 +154,13 @@ def retrieve(state: dict, config: RunnableConfig) -> dict:
     Returns
     -------
     update_dict : dict
-        `runbook_hits`, `memory_hits`, `budget`.
+        `runbook_hits`, `budget`.
     """
     deps = graph_deps(config)
     query = retrieval_query(state)
     runbook_hits_list: list[dict] = []
-    memory_hits_list: list[dict] = []
     try:
         runbook_hits_list = deps.retriever.search_runbooks(query, RETRIEVAL_CONFIG["runbook_top_k"])
-        memory_hits_list = deps.retriever.search_memory(query, RETRIEVAL_CONFIG["memory_top_k"])
     # Qdrant and the embedding model raise many unrelated error types; retrieval failure
     # degrades to diagnosis without runbooks instead of failing the incident
     except Exception as error:  # noqa: BLE001
@@ -177,7 +175,6 @@ def retrieve(state: dict, config: RunnableConfig) -> dict:
             {"runbook_id": hit["runbook_id"], "chunk_id": hit["chunk_id"], "score": hit["score"]}
             for hit in runbook_hits_list
         ],
-        "memory_hits": memory_hits_list,
         "budget": charge(state["budget"], tool_calls=1),
     }
     audit(

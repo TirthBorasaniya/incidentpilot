@@ -17,7 +17,6 @@ STATE_JSON_KEYS_LIST = [
     "evidence_summary",
     "hypothesis_list",
     "runbook_hits",
-    "memory_hits",
     "diagnosis",
     "proposal",
     "approval",

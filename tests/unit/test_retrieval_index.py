@@ -9,7 +9,6 @@ from qdrant_client import QdrantClient
 
 from incidentpilot.retrieval import index_runbooks as index_module
 from incidentpilot.retrieval.hybrid import HybridRetriever
-from incidentpilot.retrieval.index_incidents import write_incident_memory
 
 pytestmark = pytest.mark.unit
 
@@ -55,9 +54,7 @@ def test_reindexing_is_idempotent(indexed_client):
 
 def test_hybrid_search_finds_the_matching_runbook(indexed_client):
     client, _ = indexed_client
-    retriever = HybridRetriever(
-        client, "runbooks", "memory", lambda text: fake_vector(text).tolist()
-    )
+    retriever = HybridRetriever(client, "runbooks", lambda text: fake_vector(text).tolist())
 
     hits = retriever.search_runbooks(
         "redis_up is 0, errors with reason feature_store_unavailable, feature refresh failed", k=3
@@ -77,28 +74,3 @@ def test_old_dense_only_collection_is_recreated():
     index_module.ensure_collection(client, "runbooks")
 
     assert "sparse" in (client.get_collection("runbooks").config.params.sparse_vectors or {})
-
-
-def test_incident_memory_round_trip():
-    client = QdrantClient(":memory:")
-    embed = lambda text: fake_vector(text).tolist()  # noqa: E731
-    retriever = HybridRetriever(client, "runbooks", "memory", embed)
-
-    assert retriever.search_memory("anything") == []
-    write_incident_memory(
-        client,
-        "memory",
-        "inc-1",
-        {"alerts": ["ServiceDown"], "action": "restart_service", "outcome": "resolved"},
-        embed,
-    )
-    write_incident_memory(
-        client,
-        "memory",
-        "inc-1",
-        {"alerts": ["ServiceDown"], "action": "restart_service", "outcome": "resolved"},
-        embed,
-    )
-
-    hits = retriever.search_memory("ServiceDown restart_service")
-    assert [hit["incident_id"] for hit in hits] == ["inc-1"]

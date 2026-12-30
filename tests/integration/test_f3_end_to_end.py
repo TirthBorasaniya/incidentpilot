@@ -110,7 +110,6 @@ def test_f3_diagnose_approve_restart_verify(live_config, tmp_path):
             notifier=SlackNotifier(slack, "#incidents"),
         )
         deps.db_path = db_path
-        deps.memory_writer = None
         deps.approver_ids = frozenset({APPROVER})
         deps.executor = ActionExecutor(
             ComposeBackend(

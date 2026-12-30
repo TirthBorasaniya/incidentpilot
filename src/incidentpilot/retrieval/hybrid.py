@@ -1,5 +1,5 @@
-"""Hybrid retrieval over the runbook corpus and incident memory: dense BGE and sparse BM25
-prefetches fused with reciprocal rank fusion in one `query_points` call."""
+"""Hybrid retrieval over the runbook corpus: dense BGE and sparse BM25 prefetches fused with
+reciprocal rank fusion in one `query_points` call."""
 
 import logging
 from collections.abc import Callable
@@ -91,17 +91,16 @@ def rank_runbooks(points_list: list) -> list[dict]:
 
 
 class HybridRetriever:
-    """Runbook and incident-memory search."""
+    """Runbook search."""
 
     def __init__(
         self,
         client: QdrantClient,
         runbook_collection: str,
-        memory_collection: str,
         embed: Callable[[str], list[float]],
     ):
         """
-        Bind the retriever to collections.
+        Bind the retriever to its collection.
 
         Parameters
         ----------
@@ -109,14 +108,11 @@ class HybridRetriever:
             Qdrant client.
         runbook_collection : str
             Runbook collection with named `dense` and `sparse` vectors.
-        memory_collection : str
-            Incident memory collection with a named `dense` vector.
         embed : Callable[[str], list[float]]
             Dense embedding function.
         """
         self.client = client
         self.runbook_collection = runbook_collection
-        self.memory_collection = memory_collection
         self.embed = embed
 
     def search_runbooks(self, text: str, k: int = 5) -> list[dict]:
@@ -141,39 +137,3 @@ class HybridRetriever:
             **build_hybrid_request(self.embed(text), text, k * CHUNK_OVERSAMPLING),
         )
         return rank_runbooks(response.points)[:k]
-
-    def search_memory(self, text: str, k: int = 3) -> list[dict]:
-        """
-        Return similar past incidents; an absent memory collection yields no hits.
-
-        Parameters
-        ----------
-        text : str
-            Query text.
-        k : int
-            Incidents to return.
-
-        Returns
-        -------
-        hits_list : list[dict]
-            `{incident_id, score, summary, action, outcome}`.
-        """
-        if not self.client.collection_exists(self.memory_collection):
-            return []
-        response = self.client.query_points(
-            collection_name=self.memory_collection,
-            query=self.embed(text),
-            using=DENSE_VECTOR_NAME,
-            limit=k,
-            with_payload=True,
-        )
-        return [
-            {
-                "incident_id": (point.payload or {}).get("incident_id"),
-                "score": float(point.score),
-                "summary": (point.payload or {}).get("summary", ""),
-                "action": (point.payload or {}).get("action"),
-                "outcome": (point.payload or {}).get("outcome"),
-            }
-            for point in response.points
-        ]

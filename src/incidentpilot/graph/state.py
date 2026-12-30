@@ -24,7 +24,6 @@ class IncidentState(TypedDict, total=False):
     evidence_summary: dict | None
     hypothesis_list: list[dict]
     runbook_hits: list[dict]
-    memory_hits: list[dict]
     diagnosis: dict | None
     proposal: dict | None
     approval: dict | None

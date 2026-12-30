@@ -123,7 +123,6 @@ def ingest(state: dict, config: RunnableConfig) -> dict:
         "evidence_raw_dict": {},
         "hypothesis_list": [],
         "runbook_hits": [],
-        "memory_hits": [],
         "llm_calls": [],
         "budget": new_budget(),
         "status": status.INVESTIGATING if accepted_list else status.FAILED,
