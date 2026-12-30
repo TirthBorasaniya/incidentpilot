@@ -24,7 +24,7 @@ from incidentpilot.common.audit import (
 )
 from incidentpilot.common.jsonlog import configure_logging
 from incidentpilot.common.settings import get_settings, secret_value
-from incidentpilot.graph.approvals import start_expiry_sweeper
+from incidentpilot.graph.approvals import start_background_checks
 from incidentpilot.graph.correlation import load_topology, open_incidents, plan_incidents
 from incidentpilot.tools.slack import build_slack_app
 
@@ -35,14 +35,15 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Initialize logging, the database, the runtime, Slack Socket Mode and the sweeper."""
+    """Initialize logging, the database, the runtime, Slack Socket Mode and the background
+    checks on approvals and interrupted runs."""
     settings = get_settings()
     configure_logging("incidentpilot-api")
     init_db(settings.db_path)
     runtime = AppRuntime(settings)
     runtime.tracer.check_auth()
     app.state.runtime = runtime
-    stop_sweeper = start_expiry_sweeper(runtime.approvals)
+    stop_checks = start_background_checks(runtime.approvals)
     socket_handler = None
     app_token = secret_value(settings.slack_app_token)
     bot_token = secret_value(settings.slack_bot_token)
@@ -55,7 +56,7 @@ async def lifespan(app: FastAPI):
     else:
         logger.warning("Slack tokens not configured; approvals only through the admin endpoint")
     yield
-    stop_sweeper.set()
+    stop_checks.set()
     if socket_handler is not None:
         socket_handler.close()
     runtime.tracer.flush()

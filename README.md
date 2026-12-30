@@ -207,6 +207,15 @@ is treated as a rejection. The checkpointer is SQLite, so pending approvals
 survive a restart. The node that calls `interrupt()` has no side effects before
 the interrupt; the card is posted by the preceding node.
 
+An approved action reaches the system at most once. The executor reserves the
+incident's action in the audit database before it acts and refuses a second
+reservation, so a crash, a second click or a second process cannot repeat it.
+After a restart, interrupted runs continue from their last stored step: if the
+action had started and never reported back, its outcome counts as unknown and
+only the verification query decides what is reported. A reject still wins while
+the action has not started, and an approval older than 15 minutes starts nothing.
+`tests/unit/test_action_once.py` kills a process at eight points of this path.
+
 The executor is the only process that holds the Docker socket. It accepts only
 these actions and re-validates their parameters regardless of what the model
 produced:

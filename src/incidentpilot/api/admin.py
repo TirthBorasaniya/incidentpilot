@@ -34,12 +34,16 @@ def decide(
     request: Request,
     x_admin_token: str | None = Header(default=None),
 ):
-    """Resume an incident awaiting approval; execution and verification run in the background."""
+    """Resume an incident awaiting approval; execution and verification run in the background.
+    A decision that comes too late answers 409 with what it still changed."""
     require_admin_token(x_admin_token)
     incident = get_incident(incident_id)
-    if incident is None or incident["status"] != AWAITING_APPROVAL:
-        raise HTTPException(status_code=409, detail="incident is not awaiting approval")
     runtime = request.app.state.runtime
+    if incident is None or incident["status"] != AWAITING_APPROVAL:
+        effect = runtime.approvals.late_decision(
+            incident_id, request_body.decision, request_body.user_id
+        )
+        raise HTTPException(status_code=409, detail=effect or "incident is not awaiting approval")
 
     def job() -> None:
         try:

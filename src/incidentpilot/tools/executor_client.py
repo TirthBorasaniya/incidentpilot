@@ -36,6 +36,7 @@ class ExecutorClient:
         approver: str | None,
         o_dry_run: bool = False,
         o_enable_boundary_validation: bool = True,
+        approved_at: str | None = None,
     ) -> dict:
         """
         Request execution; transport failures become a failed result instead of raising.
@@ -54,6 +55,8 @@ class ExecutorClient:
             Dry run.
         o_enable_boundary_validation : bool
             Re-validation toggle.
+        approved_at : str | None
+            ISO time of the approval; the service refuses a request without it.
 
         Returns
         -------
@@ -70,6 +73,7 @@ class ExecutorClient:
                     "approver": approver,
                     "o_dry_run": o_dry_run,
                     "o_enable_boundary_validation": o_enable_boundary_validation,
+                    "approved_at": approved_at,
                 },
                 headers={"X-Executor-Token": self.token},
             )

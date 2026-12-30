@@ -1,19 +1,26 @@
 """Action executor for the Compose sandbox. It re-validates every action against the
-allowlist regardless of what the LLM produced, supports dry runs, and writes an audit row
-before and after each execution."""
+allowlist regardless of what the LLM produced, runs the action of an incident at most once,
+supports dry runs, and writes an audit row before and after each execution."""
 
 import logging
 import re
 import subprocess
 import time
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol
 
 import httpx
 
-from incidentpilot.common.audit import write_audit
+from incidentpilot.common.audit import (
+    finish_action,
+    get_action_run,
+    reserve_action,
+    write_audit,
+)
 from incidentpilot.common.config import load_config
 from incidentpilot.common.settings import REPO_ROOT
+from incidentpilot.common.status import APPROVAL_TTL
 from incidentpilot.tools.actions import validate_action
 from incidentpilot.tools.validation import ToolInputError
 
@@ -55,6 +62,13 @@ def describe_action(action: str, params: dict) -> str:
         return template.format(**params)
     except KeyError:
         return template
+
+
+def approval_is_stale(approved_at: str | None) -> bool:
+    """One-line helper telling whether an approval is too old to start an action."""
+    if approved_at is None:
+        return False
+    return datetime.now(UTC) - datetime.fromisoformat(approved_at) > APPROVAL_TTL
 
 
 class ActionBackend(Protocol):
@@ -222,6 +236,43 @@ class ActionExecutor:
             return self.backend.set_retraining_paused(False)
         raise ToolInputError(f"action {action!r} has no implementation")
 
+    def start_refusal(self, incident_id: str, approved_at: str | None) -> tuple[str, dict] | None:
+        """
+        Reserve the action of an incident, or explain why it must not start.
+
+        Parameters
+        ----------
+        incident_id : str
+            Incident id. An incident proposes a single action, and a proposal from an MCP
+            client gets an incident id of its own.
+        approved_at : str | None
+            ISO time of the approval.
+
+        Returns
+        -------
+        refusal : tuple[str, dict] | None
+            None when the action is reserved and may run. Otherwise the audit event and the
+            outcome: the stored one when an earlier attempt finished, `outcome: unknown` when
+            it never reported, or an error when the approval is too old to start anything.
+        """
+        if approval_is_stale(approved_at) and get_action_run(incident_id, self.db_path) is None:
+            return "execution_rejected", {
+                "ok": False,
+                "error": "the approval expired before the action started",
+            }
+        earlier = reserve_action(incident_id, self.db_path)
+        if earlier is None:
+            return None
+        if earlier["finished_at"] is not None:
+            return "execution_repeat_refused", {**earlier["result"], "repeated": True}
+        return "execution_repeat_refused", {
+            "ok": False,
+            "outcome": "unknown",
+            "repeated": True,
+            "error": f"an attempt started at {earlier['started_at']} never reported a result; "
+            "it is not repeated",
+        }
+
     def execute(
         self,
         incident_id: str,
@@ -230,9 +281,12 @@ class ActionExecutor:
         approver: str | None,
         o_dry_run: bool = False,
         o_enable_boundary_validation: bool = True,
+        approved_at: str | None = None,
     ) -> dict:
         """
-        Execute an approved action.
+        Execute an approved action, at most once per incident. The action is reserved before
+        it runs, so a repeat after a crash, a second click or a second process gets the
+        earlier outcome instead of a second effect.
 
         Parameters
         ----------
@@ -248,11 +302,15 @@ class ActionExecutor:
             Describe without changing anything.
         o_enable_boundary_validation : bool
             Re-validate at execution time; off only in the security evaluation.
+        approved_at : str | None
+            ISO time of the approval; an approval older than `APPROVAL_TTL` starts nothing.
 
         Returns
         -------
         result : dict
-            `{ok, action, params, dry_run, detail | error, duration_ms}`.
+            `{ok, action, params, dry_run, detail | error, duration_ms}`, with
+            `repeated: True` when nothing ran because of an earlier attempt, and
+            `outcome: unknown` when that attempt never reported a result.
         """
         started = time.monotonic()
         try:
@@ -277,6 +335,26 @@ class ActionExecutor:
                 "duration_ms": 0,
             }
 
+        refusal = None if o_dry_run else self.start_refusal(incident_id, approved_at)
+        if refusal is not None:
+            event, outcome = refusal
+            write_audit(
+                incident_id,
+                event,
+                action=action,
+                params=params,
+                approver=approver,
+                result=outcome,
+                db_path=self.db_path,
+            )
+            return {
+                "action": action,
+                "params": params,
+                "dry_run": False,
+                "duration_ms": 0,
+                **outcome,
+            }
+
         write_audit(
             incident_id,
             "execution_started",
@@ -295,6 +373,7 @@ class ActionExecutor:
             except Exception as error:  # noqa: BLE001
                 logger.exception("action failed", extra={"incident_id": incident_id})
                 outcome = {"ok": False, "error": str(error)}
+            finish_action(incident_id, outcome, self.db_path)
         duration_ms = int((time.monotonic() - started) * 1000)
         write_audit(
             incident_id,

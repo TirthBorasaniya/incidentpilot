@@ -2,6 +2,7 @@
 verification, expiry, and the Slack handlers with a fake client."""
 
 import sqlite3
+from datetime import UTC, datetime
 
 import httpx
 import pytest
@@ -97,10 +98,9 @@ def flow(tmp_path):
 
 
 def resume(graph, config, decision, user_id=APPROVER):
+    decided_at = datetime.now(UTC).isoformat()
     return graph.invoke(
-        Command(
-            resume={"decision": decision, "user_id": user_id, "ts": "2026-10-01T12:05:00+00:00"}
-        ),
+        Command(resume={"decision": decision, "user_id": user_id, "ts": decided_at}),
         config=config,
     )
 

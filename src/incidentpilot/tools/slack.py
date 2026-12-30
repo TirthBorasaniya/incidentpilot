@@ -199,7 +199,10 @@ class SlackNotifier:
             lines_list.append(f"{mention}Escalated: {proposal.get('rationale', '')}")
         execution = state.get("execution") or {}
         if execution:
-            lines_list.append(f"*Execution:* {execution.get('action')} ok={execution.get('ok')}")
+            reason = f" ({execution['error']})" if execution.get("error") else ""
+            lines_list.append(
+                f"*Execution:* {execution.get('action')} ok={execution.get('ok')}{reason}"
+            )
         verification = state.get("verification") or {}
         if verification:
             lines_list.append(

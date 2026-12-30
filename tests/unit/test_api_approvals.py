@@ -8,7 +8,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from incidentpilot.common import status
-from incidentpilot.common.audit import get_incident, init_db, log_incident, update_incident_fields
+from incidentpilot.common.audit import (
+    get_incident,
+    init_db,
+    log_incident,
+    reserve_action,
+    update_incident_fields,
+)
 from incidentpilot.graph.approvals import ApprovalError, ApprovalService
 from incidentpilot.graph.correlation import load_topology
 from tests.unit.graph_harness import raw_alert
@@ -108,11 +114,41 @@ def test_admin_approval_requires_token_and_pending_state(api):
     assert accepted.status_code == 202 and resumed[0][:3] == ("inc-1", "approve", "U")
 
 
+def test_a_late_reject_stops_an_action_that_has_not_started(api):
+    client, _ = api
+
+    def reject(incident_id):
+        return client.post(
+            f"/admin/approvals/{incident_id}",
+            json={"decision": "reject", "user_id": "U"},
+            headers={"X-Admin-Token": "admin-secret"},
+        )
+
+    for incident_id in ("approved", "acting"):
+        log_incident(incident_id, "X", {}, {})
+        update_incident_fields(incident_id, status=status.EXECUTING)
+    reserve_action("acting")
+
+    answers = [reject("approved"), reject("approved"), reject("acting")]
+
+    assert [answer.status_code for answer in answers] == [409, 409, 409]
+    details_list = [answer.json()["detail"] for answer in answers]
+    assert "before the action started" in details_list[0]
+    assert "already rejected" in details_list[1]
+    assert "already started" in details_list[2]
+
+
 class RecordingGraph:
+    """Records resumes; every thread waits for a decision."""
+
     def __init__(self):
         self.invocations = []
 
-    def invoke(self, command, config):
+    def get_state(self, config):
+        return SimpleNamespace(next=("request_approval",))
+
+    def invoke(self, command, config, durability):
+        assert durability == "sync"
         self.invocations.append((command.resume, config["configurable"]["thread_id"]))
         return {"status": "resolved"}
 

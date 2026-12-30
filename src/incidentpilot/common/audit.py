@@ -1,4 +1,4 @@
-"""SQLite persistence for incidents, raw webhook arrivals, and the audit log."""
+"""SQLite persistence for incidents, raw webhook arrivals, action runs, and the audit log."""
 
 import json
 import sqlite3
@@ -56,6 +56,14 @@ SCHEMA_SQL_LIST = [
         result          TEXT,
         duration_ms     INTEGER,
         detail          TEXT
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS action_runs (
+        incident_id     TEXT PRIMARY KEY,
+        started_at      TEXT NOT NULL,
+        finished_at     TEXT,
+        result          TEXT
     )
     """,
     "CREATE INDEX IF NOT EXISTS audit_incident ON audit_log (incident_id, id)",
@@ -413,6 +421,60 @@ def webhook_alerts_for_incident(incident_id: str, db_path: str | Path | None = N
             seen_set.add(alert.get("fingerprint"))
             alerts_list.append({**alert, "received_at": row["received_at"]})
     return alerts_list
+
+
+# ============= Action runs =============
+
+
+def get_action_run(incident_id: str, db_path: str | Path | None = None) -> dict | None:
+    """One-line helper returning the action run of an incident, or None."""
+    with closing(_connect(db_path)) as connection:
+        row = connection.execute(
+            "SELECT * FROM action_runs WHERE incident_id = ?", (incident_id,)
+        ).fetchone()
+    return _decode_row(row) if row is not None else None
+
+
+def reserve_action(incident_id: str, db_path: str | Path | None = None) -> dict | None:
+    """
+    Reserve the one action of an incident before it runs. The primary key makes the
+    reservation atomic, also between processes that share the database.
+
+    Parameters
+    ----------
+    incident_id : str
+        Incident whose action is about to start.
+    db_path : str | Path | None
+        Database path; settings when None.
+
+    Returns
+    -------
+    earlier_dict : dict | None
+        None when this call made the reservation, otherwise the earlier run
+        `{started_at, finished_at, result}`; `finished_at` is None when it never reported.
+    """
+    with closing(_connect(db_path)) as connection:
+        try:
+            connection.execute(
+                "INSERT INTO action_runs (incident_id, started_at) VALUES (?, ?)",
+                (incident_id, utc_now_iso()),
+            )
+            connection.commit()
+        except sqlite3.IntegrityError:
+            pass
+        else:
+            return None
+    return get_action_run(incident_id, db_path)
+
+
+def finish_action(incident_id: str, result_dict: dict, db_path: str | Path | None = None) -> None:
+    """One-line helper storing the result of a reserved action."""
+    with closing(_connect(db_path)) as connection:
+        connection.execute(
+            "UPDATE action_runs SET finished_at = ?, result = ? WHERE incident_id = ?",
+            (utc_now_iso(), json.dumps(result_dict), incident_id),
+        )
+        connection.commit()
 
 
 # ============= Audit log =============

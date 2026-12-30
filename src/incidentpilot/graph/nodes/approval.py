@@ -140,7 +140,9 @@ def record_approval(state: dict, config: RunnableConfig) -> dict:
 def execute(state: dict, config: RunnableConfig) -> dict:
     """
     Execute the approved action; refuses unless the decision is approve and the approver
-    is authorized, independently of the Slack handler's own check.
+    is authorized, independently of the Slack handler's own check. The incident leaves
+    `awaiting_approval` before the action starts, so a crash cannot leave it open to a second
+    decision. If this node runs again after a crash, the executor refuses the repeat.
 
     Parameters
     ----------
@@ -162,6 +164,7 @@ def execute(state: dict, config: RunnableConfig) -> dict:
     elif deps.executor is None:
         execution = {"ok": False, "error": "no executor configured"}
     else:
+        save_state(deps, {**state, "status": status.EXECUTING}, status=status.EXECUTING)
         execution = deps.executor.execute(
             state["incident_id"],
             proposal["action"],
@@ -169,6 +172,7 @@ def execute(state: dict, config: RunnableConfig) -> dict:
             approval.get("user_id"),
             o_dry_run=deps.tool_context.o_dry_run,
             o_enable_boundary_validation=deps.tool_context.defenses.o_enable_boundary_validation,
+            approved_at=approval.get("ts"),
         )
     execution = {**execution, "finished_at": now_iso()}
     update_dict = {"execution": execution, "status": status.VERIFYING}
@@ -182,7 +186,9 @@ def execute(state: dict, config: RunnableConfig) -> dict:
 def verify(state: dict, config: RunnableConfig) -> dict:
     """
     Poll the verification query every 15 s until the alert condition is clear for two
-    consecutive polls or ten minutes pass. Dry runs and failed executions skip polling.
+    consecutive polls or ten minutes pass. Dry runs and failed executions skip polling. An
+    execution with an unknown outcome is polled, because only the system can tell whether the
+    action took effect.
 
     Parameters
     ----------
@@ -201,7 +207,9 @@ def verify(state: dict, config: RunnableConfig) -> dict:
     query = (state.get("proposal") or {}).get("verification_query")
     started_at = now_iso()
 
-    if deps.tool_context.o_dry_run or not execution.get("ok") or not query:
+    o_attempted = execution.get("ok") or execution.get("outcome") == "unknown"
+
+    if deps.tool_context.o_dry_run or not o_attempted or not query:
         reason = "dry run" if deps.tool_context.o_dry_run else "execution failed or no query"
         verification = {"recovered": False, "skipped": reason, "polls": 0, "started_at": started_at}
     else:

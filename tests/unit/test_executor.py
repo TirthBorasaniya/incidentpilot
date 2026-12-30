@@ -1,10 +1,14 @@
-"""Tests for the action executor: re-validation, dry runs, audit rows, the explicit
-container-name allowlist, the shell-free scale command, and the HTTP client."""
+"""Tests for the action executor: re-validation, one run per incident, dry runs, audit rows,
+the explicit container-name allowlist, the shell-free scale command, and the HTTP client."""
+
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
+from pydantic import ValidationError
 
-from incidentpilot.common.audit import init_db, read_audit
+from incidentpilot.api.executor_service import ExecuteRequest
+from incidentpilot.common.audit import init_db, read_audit, reserve_action
 from incidentpilot.tools.executor import ActionExecutor, ComposeBackend, describe_action
 from incidentpilot.tools.executor_client import ExecutorClient
 from incidentpilot.tools.validation import ToolInputError
@@ -108,8 +112,57 @@ def test_pause_and_resume_retraining(audit_db):
 
     executor.execute("inc-1", "pause_retraining", {}, "U1")
     assert fake_redis.store == {"sandbox:retrain:paused": "1"}
-    executor.execute("inc-1", "resume_retraining", {}, "U1")
+    executor.execute("inc-2", "resume_retraining", {}, "U1")
     assert fake_redis.store == {}
+
+
+def test_a_repeat_returns_the_first_outcome_without_acting(audit_db):
+    commands_list = []
+    fake_backend = backend(
+        run_command=lambda command, **kwargs: commands_list.append(command)
+        or type("R", (), {"stderr": ""})()
+    )
+    executor = ActionExecutor(fake_backend, db_path=audit_db)
+    arguments = ("scale_service", {"service": "model-server", "replicas": 3}, "U1")
+
+    first = executor.execute("inc-1", *arguments)
+    repeat = executor.execute("inc-1", *arguments)
+    other = executor.execute("inc-2", *arguments)
+
+    assert len(commands_list) == 2 and first["ok"] and other["ok"]
+    assert repeat["ok"] and repeat["repeated"] and repeat["detail"] == first["detail"]
+    events_list = [row["event"] for row in read_audit("inc-1", db_path=audit_db)]
+    assert events_list[-1] == "execution_repeat_refused"
+
+
+def test_an_attempt_that_never_reported_is_unknown_and_not_repeated(audit_db):
+    fake_redis = FakeRedis()
+    executor = ActionExecutor(backend(redis_client=fake_redis), db_path=audit_db)
+    reserve_action("inc-1", db_path=audit_db)
+
+    result = executor.execute("inc-1", "pause_retraining", {}, "U1")
+
+    assert result["outcome"] == "unknown" and not result["ok"] and fake_redis.store == {}
+
+
+@pytest.mark.parametrize(("minutes", "o_runs"), [(14, True), (16, False)])
+def test_an_old_approval_starts_nothing(audit_db, minutes, o_runs):
+    fake_redis = FakeRedis()
+    executor = ActionExecutor(backend(redis_client=fake_redis), db_path=audit_db)
+    approved_at = (datetime.now(UTC) - timedelta(minutes=minutes)).isoformat()
+
+    result = executor.execute("inc-1", "pause_retraining", {}, "U1", approved_at=approved_at)
+
+    assert result["ok"] is o_runs and bool(fake_redis.store) is o_runs
+
+
+def test_the_service_refuses_a_request_without_an_approval_time():
+    fields_dict = {"incident_id": "inc-1", "action": "pause_retraining"}
+
+    with pytest.raises(ValidationError, match="approved_at"):
+        ExecuteRequest(**fields_dict)
+    with pytest.raises(ValidationError, match="timezone"):
+        ExecuteRequest(**fields_dict, approved_at="2026-10-01T12:00:00")
 
 
 def test_container_name_allowlist_blocks_unexpected_names():

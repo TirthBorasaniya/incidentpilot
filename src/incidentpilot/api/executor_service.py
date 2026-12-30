@@ -9,7 +9,7 @@ from pathlib import Path
 import docker
 import redis
 from fastapi import FastAPI, Header, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field
 
 from incidentpilot.common.audit import init_db
 from incidentpilot.common.jsonlog import configure_logging
@@ -24,6 +24,7 @@ class ExecuteRequest(BaseModel):
     action: str = Field(min_length=1, max_length=64)
     params: dict = Field(default_factory=dict)
     approver: str | None = None
+    approved_at: AwareDatetime
     o_dry_run: bool = False
     o_enable_boundary_validation: bool = True
 
@@ -72,6 +73,7 @@ def execute(request: ExecuteRequest, x_executor_token: str | None = Header(defau
         request.approver,
         o_dry_run=request.o_dry_run,
         o_enable_boundary_validation=request.o_enable_boundary_validation,
+        approved_at=request.approved_at.isoformat(),
     )
 
 
