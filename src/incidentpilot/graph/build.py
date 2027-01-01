@@ -32,6 +32,8 @@ INVESTIGATION_ORDER_LIST = [
     "test_hypotheses",
     "diagnose",
 ]
+# nodes that query metrics, logs or runbooks; the others only ask the model
+TOOL_NODES_SET = frozenset({"gather_evidence", "retrieve", "test_hypotheses"})
 
 
 def budget_exhausted(state: dict, config: RunnableConfig) -> dict:
@@ -71,7 +73,7 @@ def route_after(node: str):
     def router(state: dict) -> str:
         if not state.get("alerts"):
             return "report"
-        if node != "diagnose" and is_exhausted(state["budget"]):
+        if node != "diagnose" and is_exhausted(state["budget"], next_node in TOOL_NODES_SET):
             return "budget_exhausted"
         return next_node
 

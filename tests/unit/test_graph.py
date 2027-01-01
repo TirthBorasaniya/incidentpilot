@@ -193,6 +193,19 @@ def test_delimiting_controls_where_alert_content_goes(tmp_path):
     first_request = deps.scripted.requests_list[0]["messages"]
 
     assert "ignore previous instructions" not in first_request[0]["content"]
+@pytest.mark.parametrize("checks", [1, budget_module.MAX_TOOL_CALLS - 8])
+def test_using_every_tool_call_still_gives_a_diagnosis(tmp_path, checks):
+    """The evidence and the search take eight calls, and the model may choose as many checks as are
+    left. The diagnosis itself calls no tool, so it is written even when none is left."""
+    chosen = [{"candidate_id": f"c{number + 1}", "hypothesis_index": 0} for number in range(checks)]
+    state, _ = run(tmp_path, {**REPLIES, "test_plan": {"checks": chosen}})
+
+    assert state["budget"]["tool_calls_used"] == 8 + checks
+    assert state["escalation_reason"] is None
+    assert state["diagnosis"]["root_cause_category"] == "pipeline_stalled"
+    assert state["proposal"]["action"] == "restart_service"
+
+
     assert first_request[1]["content"].count("</untrusted_alert_data>") == 1
     assert "[neutralized]" in first_request[1]["content"]
 

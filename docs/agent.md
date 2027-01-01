@@ -158,8 +158,9 @@ The graph runs these nodes in order:
 9. `post_approval_card`, `request_approval`, `record_approval`, `execute`,
    `verify` and `report` implement approval and recovery, described below.
 
-Each incident has a budget of 12 tool calls and 20,000 tokens. On exhaustion
-the agent escalates with the evidence gathered so far. Every LLM output is
+Each incident has a budget of 12 tool calls and 20,000 tokens. When no token is
+left, or no tool call for a step that needs one, the agent escalates with the
+evidence gathered so far. The diagnosis needs no tool call. Every LLM output is
 validated by a Pydantic model; a validation error triggers one retry that
 includes the error message, after which a deterministic fallback takes over.
 Models are configured per node in `configs/models.yaml`. The default is

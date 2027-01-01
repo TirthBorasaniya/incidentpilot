@@ -22,9 +22,10 @@ def tool_calls_left(budget: dict) -> int:
     return budget["max_tool_calls"] - budget["tool_calls_used"]
 
 
-def is_exhausted(budget: dict) -> bool:
-    """True when either limit is reached."""
-    return tool_calls_left(budget) <= 0 or budget["tokens_used"] >= budget["max_tokens"]
+def is_exhausted(budget: dict, o_calls_tools: bool) -> bool:
+    """True when no token is left, or no tool call for a node that needs one."""
+    o_no_call_left = o_calls_tools and tool_calls_left(budget) <= 0
+    return o_no_call_left or budget["tokens_used"] >= budget["max_tokens"]
 
 
 def charge(budget: dict, tool_calls: int = 0, tokens: int = 0) -> dict:
