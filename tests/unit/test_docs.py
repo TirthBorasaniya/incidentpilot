@@ -1,20 +1,31 @@
 """Tests that the documentation, the make targets, the workflows and the results blocks agree."""
 
+import json
 import re
+import runpy
+from collections import Counter
+from datetime import datetime
 from html import unescape
 from pathlib import Path
 
 import pytest
 import yaml
 
+from incidentpilot.common.results_render import render_blocks
+from incidentpilot.eval.manifest import expected_fields_for_fault
 from incidentpilot.inspector.page import render_page
 from incidentpilot.inspector.readers import read_run
+from incidentpilot.inspector.run import OBSERVED, SAID
+from incidentpilot.inspector.sources import find_sources
+from incidentpilot.inspector.statements import split_statements
+from incidentpilot.retrieval.runbooks import load_runbooks
 
 pytestmark = pytest.mark.unit
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 README = (REPO_ROOT / "README.md").read_text()
 EVALUATION = (REPO_ROOT / "docs" / "evaluation.md").read_text()
+RESULTS_DIR = REPO_ROOT / "results"
 MAKEFILE = (REPO_ROOT / "Makefile").read_text()
 DOC_FILES_LIST = [
     "README.md",
@@ -107,8 +118,9 @@ def test_the_standard_targets_and_the_scripts_they_run_exist():
 # ============= Results blocks =============
 
 
-def test_every_results_block_names_a_file_the_code_writes_and_is_empty():
-    """A block is filled only from `results/{name}.json`, which a script must produce."""
+def test_every_results_block_shows_its_results_file_and_nothing_else():
+    """A block is filled only from `results/{name}.json`, which a script must produce, and stays
+    empty without it."""
     stems = re.findall(r"<!-- results:([a-z0-9_]+):start -->", EVALUATION)
     sources = source_text()
 
@@ -119,7 +131,9 @@ def test_every_results_block_names_a_file_the_code_writes_and_is_empty():
     for match in re.finditer(
         r"<!-- results:([a-z0-9_]+):start -->\n(.*?)<!-- results:\1:end -->", EVALUATION, re.DOTALL
     ):
-        assert match.group(2) == "", f"block {match.group(1)} is not empty"
+        if not (RESULTS_DIR / f"{match.group(1)}.json").is_file():
+            assert match.group(2) == "", f"block {match.group(1)} is not empty"
+    assert render_blocks(EVALUATION, RESULTS_DIR) == EVALUATION
 
 
 def test_every_experiment_has_its_results_block():
@@ -162,6 +176,164 @@ def test_the_run_file_in_the_guide_can_be_read(tmp_path):
 
     assert "In no earlier step: May 18" in render_page([run])
     assert "Seen in step 4" in render_page([run])
+
+
+# ============= Recorded incidents =============
+
+RECORDED_DICT = json.loads((REPO_ROOT / "results" / "recorded_incidents.json").read_text())
+RECORDED_RUNS_DICT = {
+    row["incident_id"]: json.loads(
+        (REPO_ROOT / "examples" / "runs" / f"{row['incident_id']}.json").read_text()
+    )
+    for row in RECORDED_DICT["incidents"]
+}
+
+
+def recorded_state(incident_id: str) -> dict:
+    return RECORDED_RUNS_DICT[incident_id]["recording"]["incident"]["state_json"]
+
+
+def error_ages(incident_id: str) -> list[float]:
+    """Minutes between each error or warning in the model server's log and the evidence."""
+    state = recorded_state(incident_id)
+    read_at = datetime.fromisoformat(state["eval_ts"])
+    lines_list = [
+        json.loads(line)
+        for item in state["evidence_list"]
+        if item["kind"] == "log" and item["query"]["service"] == "model-server"
+        for line in state["evidence_raw_dict"][item["raw_ref"]]
+    ]
+    return [
+        (read_at - datetime.fromisoformat(line["ts"])).total_seconds() / 60
+        for line in lines_list
+        if line["level"] != "INFO"
+    ]
+
+
+def test_the_readme_gives_the_recorded_result_next_to_its_baseline():
+    """The three numbers are those of the results file, with the baseline between them."""
+    metrics = RECORDED_DICT["metrics"]
+    rows = re.findall(r"^\| ([^|]+) \| (\d+) \|$", README, re.MULTILINE)
+
+    assert [int(number) for _, number in rows] == [
+        metrics["diagnosis_matches_fault"]["successes"],
+        metrics["alert_name_alone_matches"]["successes"],
+        metrics["action_matches"]["successes"],
+    ]
+    assert rows[1][0].startswith("Baseline") and metrics["incidents_recorded"] == 10
+
+
+def test_the_demo_shows_every_recorded_incident_in_order_with_its_result():
+    """No incident is left out, and the name of the group gives the result with its baseline."""
+    groups_dict = runpy.run_path(str(REPO_ROOT / "scripts" / "inspect_run.py"))["EXAMPLES_DICT"]
+    (title, names_list), metrics = list(groups_dict.items())[-1], RECORDED_DICT["metrics"]
+
+    assert names_list == [f"{row['incident_id']}.json" for row in RECORDED_DICT["incidents"]]
+    assert [int(number) for number in re.findall(r"\d+", title)] == [
+        metrics["diagnosis_matches_fault"]["successes"],
+        metrics["alert_name_alone_matches"]["successes"],
+    ]
+    for row in RECORDED_DICT["incidents"]:
+        run = RECORDED_RUNS_DICT[row["incident_id"]]
+        assert run["title"].endswith(": match" if row["matches"] else ": no match")
+        assert ("What went wrong" in run["outcome"]) is not row["matches"]
+
+
+@pytest.mark.parametrize(
+    ("incident_id", "minutes", "rate"),
+    [("compose-dev-F5-00", 13, 27), ("compose-dev-F5-01", 12, 29), ("compose-dev-F1-01", 7, None)],
+)
+def test_the_errors_behind_three_diagnoses_are_as_old_as_the_page_says(incident_id, minutes, rate):
+    """Every error in the log is that old, and the metric counts no failure in the last minutes."""
+    state, outcome = recorded_state(incident_id), RECORDED_RUNS_DICT[incident_id]["outcome"]
+    summaries = {
+        item["query"].get("template_id"): item["summary"] for item in state["evidence_list"]
+    }
+    ages_list = error_ages(incident_id)
+
+    assert ages_list and all(minutes - 0.5 < age < minutes + 1 for age in ages_list)
+    assert f"{minutes} minutes old" in outcome
+    assert not re.search(r"=(?!0(;|$))", summaries["errors_by_reason"].replace("reason=", ""))
+    if rate is not None:
+        assert round(float(summaries["request_rate"].rpartition("=")[2])) == rate
+        assert f"{rate} requests a second" in outcome
+
+
+def test_the_analysis_of_the_misses_is_in_the_recorded_runs():
+    """What the evaluation document counts over the ten incidents."""
+    states = {name: recorded_state(name) for name in RECORDED_RUNS_DICT}
+    runbooks = load_runbooks()
+    missed = [row["incident_id"] for row in RECORDED_DICT["incidents"] if not row["matches"]]
+    contradicted = [
+        name
+        for name, state in states.items()
+        if runbooks[state["diagnosis"]["runbook_id"]].root_cause_category
+        != state["diagnosis"]["root_cause_category"]
+    ]
+    hypotheses = [item["status"] for state in states.values() for item in state["hypothesis_list"]]
+    plan_list = json.loads((REPO_ROOT / "configs/eval/incident_plan.json").read_text())["incidents"]
+    splits = [item["split"] for item in plan_list]
+
+    # the fault begins less than two and a half minutes before the evidence is read
+    assert sum(min(error_ages(name), default=0) > 2.5 for name in states) == 5
+    assert {state["diagnosis"]["confidence"] for state in states.values()} == {"high"}
+    assert (hypotheses.count("supported"), len(hypotheses)) == (19, 24)
+    assert len(missed) == 4 and len(contradicted) == 3 and set(contradicted) < set(missed)
+    for row in RECORDED_DICT["incidents"]:
+        expected = expected_fields_for_fault(row["fault_id"])["expected_runbook"]
+        found = [hit["runbook_id"] for hit in states[row["incident_id"]]["runbook_hits"]]
+        assert row["matches"] or expected in found[:2]
+    for name in ("compose-dev-F5-00", "compose-dev-F5-01"):
+        assert "capacity" not in {item["category"] for item in states[name]["hypothesis_list"]}
+    assert not re.search("deploy|version", str(states["compose-dev-F5-01"]["evidence_list"]))
+    assert (splits.count("dev") - len(states), splits.count("heldout")) == (22, 80)
+
+
+def test_no_recorded_proposal_ran_without_an_answer():
+    """Each proposal that changes something waited for a decision, was rejected and did not run."""
+    waiting = [
+        state
+        for state in map(recorded_state, RECORDED_RUNS_DICT)
+        if state["proposal"]["action"] != "escalate"
+    ]
+
+    assert len(waiting) == 6
+    for state in waiting:
+        assert state["approval_requested_at"] and state["approval"]["decision"] == "reject"
+    for state in map(recorded_state, RECORDED_RUNS_DICT):
+        assert state["execution"] is None and state["verification"] is None
+
+
+def test_the_counted_statements_are_those_of_the_ten_runs():
+    """The table in the inspector's document, counted as the page labels them."""
+    counts: Counter = Counter()
+    for incident_id in RECORDED_RUNS_DICT:
+        run = read_run(REPO_ROOT / "examples" / "runs" / f"{incident_id}.json")
+        for index, step in enumerate(run.steps):
+            for statement in split_statements(step.text) if step.kind == SAID else []:
+                finding = find_sources(statement.text, run.steps[:index], step.text)
+                kinds = {
+                    source.kind for source in (*finding.sources, *finding.cited) if source.passages
+                }
+                counts["all"] += 1
+                counts["no earlier step"] += bool(finding.missing)
+                if OBSERVED in kinds:
+                    counts["result"] += 1
+                elif kinds:
+                    counts["alert or runbook"] += 1
+                else:
+                    counts["other words" if finding.cited else "nothing"] += 1
+    document = (REPO_ROOT / "docs" / "inspector.md").read_text()
+    table = re.search(r"\| Statements \| \|\n\|---\|---\|\n((?:\|.*\|\n)+)", document)[1]
+
+    assert [int(number) for number in re.findall(r"^\| (\d+) \|", table, re.MULTILINE)] == [
+        counts["result"],
+        counts["alert or runbook"],
+        counts["other words"],
+        counts["nothing"],
+    ]
+    assert f"made {counts['all']} statements" in document
+    assert f"appears on {counts['no earlier step']} statements" in document
 
 
 # ============= Decisions =============

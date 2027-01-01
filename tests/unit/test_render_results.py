@@ -62,13 +62,14 @@ def test_flatten_skips_lists_of_containers():
     assert rows == [("a.b", 1), ("d", [1, 2])]
 
 
-def test_committed_blocks_are_empty_and_invisible(tmp_path):
-    """The committed document holds only empty marker pairs, so nothing renders until a run."""
+def test_committed_blocks_are_filled_only_where_a_results_file_exists(tmp_path):
+    """Nothing renders until a run: a block without its results file is empty and invisible."""
     text = (REPO_ROOT / "docs" / "evaluation.md").read_text()
     blocks_list = list(BLOCK_PATTERN.finditer(text))
-    assert blocks_list
-    assert all(match.group("body") == "" for match in blocks_list)
-    assert not re.search(r"^\| Metric \|", text, re.MULTILINE)
+    filled_list = [match.group("name") for match in blocks_list if match.group("body")]
+    assert len(blocks_list) > len(filled_list)
+    assert set(filled_list) == {path.stem for path in (REPO_ROOT / "results").glob("*.json")}
+    assert len(re.findall(r"^\| Metric \|", text, re.MULTILINE)) == len(filled_list)
     assert render_blocks(text, tmp_path) == text
 
 

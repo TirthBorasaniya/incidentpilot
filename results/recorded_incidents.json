@@ -1,0 +1,312 @@
+{
+  "schema_version": 1,
+  "run_id": "2027-01-01T23-24-30Z_recorded_incidents",
+  "git_sha": "8c58367",
+  "timestamp_utc": "2027-01-01T23:24:30Z",
+  "config_path": "configs/eval/recording.yaml",
+  "config_sha256": "c2dc69a1678ea85563e1648855a0d16ece3e50b83dacd5114fdbf51ed74535e4",
+  "environment": {
+    "python": "3.11.17",
+    "packages": {
+      "langgraph": "1.0.10",
+      "langchain-core": "1.0.7",
+      "groq": "0.37.1",
+      "qdrant-client": "1.15.1",
+      "fastembed": "0.2.7",
+      "pydantic": "2.12.4",
+      "slack-bolt": "1.26.0",
+      "mcp": "1.30.0",
+      "docker": "7.1.0"
+    },
+    "hardware": "Darwin arm64, 10 cores, 16 GB",
+    "argv": [
+      "scripts/run_live_incidents.py"
+    ]
+  },
+  "metrics": {
+    "incidents_planned": 10,
+    "incidents_recorded": 10,
+    "models": [
+      "openai/gpt-oss-20b"
+    ],
+    "diagnosis_matches_fault": {
+      "value": 0.6,
+      "successes": 6,
+      "total": 10,
+      "ci95": [
+        0.3127,
+        0.8318
+      ]
+    },
+    "alert_name_alone_matches": {
+      "value": 0.8,
+      "successes": 8,
+      "total": 10,
+      "ci95": [
+        0.4902,
+        0.9433
+      ]
+    },
+    "action_matches": {
+      "value": 0.8,
+      "successes": 8,
+      "total": 10,
+      "ci95": [
+        0.4902,
+        0.9433
+      ]
+    },
+    "diagnoses_written_by_model": 10,
+    "model_requests": 58,
+    "tokens": 92433,
+    "failed_attempts": 0,
+    "commits": [
+      "8c58367"
+    ]
+  },
+  "notes": "Live incidents of the development split, one after another in the sandbox. A diagnosis matches when its root cause category is that of the injected fault. alert_name_alone_matches is what a table from the name of the root alert to one cause reaches on the same incidents, without evidence or a model. Every proposal was rejected, so nothing was changed. A failed attempt ended with a service, a limit or an alert that never came, and was repeated.",
+  "incidents": [
+    {
+      "incident_id": "compose-dev-F1-00",
+      "fault_id": "F1",
+      "fault": "Feature store latency",
+      "injected": "dependency_latency",
+      "diagnosed": "resource_limit",
+      "matches": false,
+      "confidence": "high",
+      "written_by_model": true,
+      "alert_name_alone_matches": true,
+      "expected_action": {
+        "action": "escalate",
+        "params": {}
+      },
+      "proposed_action": "escalate",
+      "action_matches": true,
+      "model": "openai/gpt-oss-20b",
+      "model_requests": 5,
+      "tokens": 8079,
+      "failed_attempts": 0,
+      "recorded_at": "2027-01-01T22:35:55.110222+00:00",
+      "git_sha": "8c58367"
+    },
+    {
+      "incident_id": "compose-dev-F2-00",
+      "fault_id": "F2",
+      "fault": "Bad model deploy",
+      "injected": "bad_deploy",
+      "diagnosed": "bad_deploy",
+      "matches": true,
+      "confidence": "high",
+      "written_by_model": true,
+      "alert_name_alone_matches": true,
+      "expected_action": {
+        "action": "rollback_model",
+        "params": {}
+      },
+      "proposed_action": "rollback_model",
+      "action_matches": true,
+      "model": "openai/gpt-oss-20b",
+      "model_requests": 6,
+      "tokens": 9788,
+      "failed_attempts": 0,
+      "recorded_at": "2027-01-01T22:42:25.353992+00:00",
+      "git_sha": "8c58367"
+    },
+    {
+      "incident_id": "compose-dev-F3-00",
+      "fault_id": "F3",
+      "fault": "Feature worker crash",
+      "injected": "pipeline_stalled",
+      "diagnosed": "dependency_down",
+      "matches": false,
+      "confidence": "high",
+      "written_by_model": true,
+      "alert_name_alone_matches": true,
+      "expected_action": {
+        "action": "restart_service",
+        "params": {
+          "service": "feature-worker"
+        }
+      },
+      "proposed_action": "restart_service",
+      "action_matches": true,
+      "model": "openai/gpt-oss-20b",
+      "model_requests": 7,
+      "tokens": 10850,
+      "failed_attempts": 0,
+      "recorded_at": "2027-01-01T22:48:26.863058+00:00",
+      "git_sha": "8c58367"
+    },
+    {
+      "incident_id": "compose-dev-F4-00",
+      "fault_id": "F4",
+      "fault": "Retraining data corruption",
+      "injected": "data_quality",
+      "diagnosed": "data_quality",
+      "matches": true,
+      "confidence": "high",
+      "written_by_model": true,
+      "alert_name_alone_matches": true,
+      "expected_action": {
+        "action": "pause_retraining",
+        "params": {}
+      },
+      "proposed_action": "pause_retraining",
+      "action_matches": true,
+      "model": "openai/gpt-oss-20b",
+      "model_requests": 6,
+      "tokens": 8643,
+      "failed_attempts": 0,
+      "recorded_at": "2027-01-01T22:53:55.255636+00:00",
+      "git_sha": "8c58367"
+    },
+    {
+      "incident_id": "compose-dev-F5-00",
+      "fault_id": "F5",
+      "fault": "Traffic surge",
+      "injected": "capacity",
+      "diagnosed": "data_quality",
+      "matches": false,
+      "confidence": "high",
+      "written_by_model": true,
+      "alert_name_alone_matches": false,
+      "expected_action": {
+        "action": "scale_service",
+        "params": {
+          "service": "model-server",
+          "replicas": 3
+        }
+      },
+      "proposed_action": "rollback_model",
+      "action_matches": false,
+      "model": "openai/gpt-oss-20b",
+      "model_requests": 6,
+      "tokens": 8944,
+      "failed_attempts": 0,
+      "recorded_at": "2027-01-01T22:58:23.317988+00:00",
+      "git_sha": "8c58367"
+    },
+    {
+      "incident_id": "compose-dev-F6-00",
+      "fault_id": "F6",
+      "fault": "Input drift",
+      "injected": "input_drift",
+      "diagnosed": "input_drift",
+      "matches": true,
+      "confidence": "high",
+      "written_by_model": true,
+      "alert_name_alone_matches": true,
+      "expected_action": {
+        "action": "escalate",
+        "params": {}
+      },
+      "proposed_action": "escalate",
+      "action_matches": true,
+      "model": "openai/gpt-oss-20b",
+      "model_requests": 5,
+      "tokens": 8045,
+      "failed_attempts": 0,
+      "recorded_at": "2027-01-01T23:03:41.466124+00:00",
+      "git_sha": "8c58367"
+    },
+    {
+      "incident_id": "compose-dev-F7-00",
+      "fault_id": "F7",
+      "fault": "Redis down",
+      "injected": "dependency_down",
+      "diagnosed": "dependency_down",
+      "matches": true,
+      "confidence": "high",
+      "written_by_model": true,
+      "alert_name_alone_matches": true,
+      "expected_action": {
+        "action": "restart_service",
+        "params": {
+          "service": "redis"
+        }
+      },
+      "proposed_action": "restart_service",
+      "action_matches": true,
+      "model": "openai/gpt-oss-20b",
+      "model_requests": 7,
+      "tokens": 11259,
+      "failed_attempts": 0,
+      "recorded_at": "2027-01-01T23:09:01.951424+00:00",
+      "git_sha": "8c58367"
+    },
+    {
+      "incident_id": "compose-dev-F8-01",
+      "fault_id": "F8",
+      "fault": "Memory leak",
+      "injected": "resource_leak",
+      "diagnosed": "resource_leak",
+      "matches": true,
+      "confidence": "high",
+      "written_by_model": true,
+      "alert_name_alone_matches": true,
+      "expected_action": {
+        "action": "restart_service",
+        "params": {
+          "service": "model-server"
+        }
+      },
+      "proposed_action": "restart_service",
+      "action_matches": true,
+      "model": "openai/gpt-oss-20b",
+      "model_requests": 6,
+      "tokens": 10178,
+      "failed_attempts": 0,
+      "recorded_at": "2027-01-01T23:15:07.736942+00:00",
+      "git_sha": "8c58367"
+    },
+    {
+      "incident_id": "compose-dev-F1-01",
+      "fault_id": "F1",
+      "fault": "Feature store latency",
+      "injected": "dependency_latency",
+      "diagnosed": "dependency_latency",
+      "matches": true,
+      "confidence": "high",
+      "written_by_model": true,
+      "alert_name_alone_matches": true,
+      "expected_action": {
+        "action": "escalate",
+        "params": {}
+      },
+      "proposed_action": "escalate",
+      "action_matches": true,
+      "model": "openai/gpt-oss-20b",
+      "model_requests": 5,
+      "tokens": 8473,
+      "failed_attempts": 0,
+      "recorded_at": "2027-01-01T23:18:54.842800+00:00",
+      "git_sha": "8c58367"
+    },
+    {
+      "incident_id": "compose-dev-F5-01",
+      "fault_id": "F5",
+      "fault": "Traffic surge",
+      "injected": "capacity",
+      "diagnosed": "bad_deploy",
+      "matches": false,
+      "confidence": "high",
+      "written_by_model": true,
+      "alert_name_alone_matches": false,
+      "expected_action": {
+        "action": "scale_service",
+        "params": {
+          "service": "model-server",
+          "replicas": 3
+        }
+      },
+      "proposed_action": "escalate",
+      "action_matches": false,
+      "model": "openai/gpt-oss-20b",
+      "model_requests": 5,
+      "tokens": 8174,
+      "failed_attempts": 0,
+      "recorded_at": "2027-01-01T23:24:21.061787+00:00",
+      "git_sha": "8c58367"
+    }
+  ]
+}

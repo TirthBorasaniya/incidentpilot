@@ -5,7 +5,7 @@ stands next to the steps before it, with a label that names where its words come
 a statement opens the step and marks the shared words.
 
 ```bash
-make inspect                          # the four example runs
+make inspect                          # the example runs
 make inspect RUNS="one.json two.json" # your own run files
 make inspect INCIDENT=<id>            # an incident of the agent, from data/agent/incidents.db
 make inspect RECORDED=1               # the incidents that `make record` saved
@@ -63,8 +63,25 @@ number and a percentage match too: "31%" is `0.3125`.
 - **It has not been tested with people.** Nobody has measured whether the labels help a reader or
   mislead one.
 - **The page does not name the step that went wrong.**
-- The reader for the agent of this repository is tested on incidents that the agent stores with a
-  scripted model. No run with a real model has been inspected.
+
+The agent of this repository made 228 statements in its ten recorded incidents:
+
+| Statements | |
+|---|---|
+| 90 | share words or a number with a result of the run |
+| 3 | share them only with the alert or a runbook |
+| 99 | name their evidence, but in other words |
+| 36 | share nothing with an earlier step and name no evidence |
+
+Of the 36, 16 are the agent's own conclusions and actions. Read by hand, 13 of the other 20 are
+right in other words, 5 repeat errors that an earlier incident had left in the log, and 2 are wrong:
+both call the traffic of a surge normal. "In no earlier step" appears on 19 statements, and none of
+these numbers is invented: all are rounded, converted, or from a query without a result.
+
+The labels did not give the wrong diagnoses away. "Redis feature fetch latency remained normal at
+1.87 s" is marked as a match, because the number is right and only "normal" is not. The list of
+results that no statement uses did better in one case: in the first traffic surge it names the
+reading that contradicts the diagnosis, no failed prediction in the last five minutes.
 
 ## Example runs
 
@@ -74,9 +91,10 @@ number and a percentage match too: "31%" is `0.3125`.
 | `incidentpilot_feature_freshness.json` | The value that Prometheus is said to confirm comes from the alert. The query had failed |
 | `tau_bench_retail_2.json` | A number of products that no earlier step contains, because the agent miscounted |
 | `tau2_bench_retail_47.json` | Two totals. One adds up, the other does not |
+| `compose-dev-F1-00.json` and nine more | All ten [recorded incidents](evaluation.md#what-went-wrong) of the current agent, right and wrong, in the order of the recording |
 
 The first two are runs of the first agent (D-027), whose recordings hold only what the tools
-returned. The other two are copies from public benchmarks. Sources, changes and licenses are in
+returned. The next two are copies from public benchmarks. Sources, changes and licenses are in
 [examples/runs/LICENSES.md](../examples/runs/LICENSES.md) and at the end of the page. A workflow
 publishes the page on GitHub Pages when it changes on `main` (D-032).
 

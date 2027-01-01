@@ -258,3 +258,10 @@ Context: the sandbox had never been started. A first start together with the fir
 Decision: `make record REHEARSAL=1` runs the same command with a small service in place of Groq. It answers every prompt with valid JSON made of the first options in the prompt. A manual workflow runs all ten incidents this way on GitHub. Its recordings, results and page go to a folder of their own, and their titles say that it was a rehearsal.
 Alternatives: tests with simulated services only (rejected: they cannot show that the containers start and that the alerts fire); a small local model (rejected: another download, and its answers would look like results).
 Consequences: a rehearsal says nothing about the agent's diagnoses, and nothing about Groq beyond the format of its answers.
+
+## D-038: The first recording is published as it is, and the agent stays unchanged
+Status: accepted (2027-01-01)
+Context: the first ten incidents with a real model gave a diagnosis that matches the injected fault in 6, while a table from the alert's name to one cause reaches 8. Reading the misses suggested changes to the evidence.
+Decision: the results file, all ten runs and the baseline are published together, with what went wrong in each miss and with the one match that rests on the wrong reason. The agent is not changed in the same step, and the recording is not repeated. The changes that the misses suggest are described as a next step, to be measured on incidents that nobody has read.
+Alternatives: change the evidence and record the same ten again (rejected: incidents that suggested a change cannot show that it works); leave out the baseline (rejected: 6 of 10 alone reads like a success); wait for more incidents (rejected: the misses already show what the evidence lacks).
+Consequences: the ten incidents are used up for any later comparison. 22 development incidents and the held-out split are left. A reader sees an agent that does not beat a table, which ten incidents can neither confirm nor rule out.

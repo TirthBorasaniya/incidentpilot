@@ -37,6 +37,32 @@ matched the injected fault, and how often a table from the alert's name to one c
 That table reaches eight of these ten without looking at any evidence.
 
 <!-- results:recorded_incidents:start -->
+
+Run `2027-01-01T23-24-30Z_recorded_incidents` at commit `8c58367` with config `configs/eval/recording.yaml`.
+
+| Metric | Value |
+|---|---|
+| `incidents_planned` | 10 |
+| `incidents_recorded` | 10 |
+| `models` | openai/gpt-oss-20b |
+| `diagnosis_matches_fault.value` | 0.6 |
+| `diagnosis_matches_fault.successes` | 6 |
+| `diagnosis_matches_fault.total` | 10 |
+| `diagnosis_matches_fault.ci95` | 0.3127, 0.8318 |
+| `alert_name_alone_matches.value` | 0.8 |
+| `alert_name_alone_matches.successes` | 8 |
+| `alert_name_alone_matches.total` | 10 |
+| `alert_name_alone_matches.ci95` | 0.4902, 0.9433 |
+| `action_matches.value` | 0.8 |
+| `action_matches.successes` | 8 |
+| `action_matches.total` | 10 |
+| `action_matches.ci95` | 0.4902, 0.9433 |
+| `diagnoses_written_by_model` | 10 |
+| `model_requests` | 58 |
+| `tokens` | 92433 |
+| `failed_attempts` | 0 |
+| `commits` | 8c58367 |
+
 <!-- results:recorded_incidents:end -->
 
 **Remediation and recovery** (`make eval-recovery`). For held-out incidents
@@ -90,9 +116,9 @@ after Ctrl-C. Proposals are rejected, so nothing executes.
 | Needed | |
 |---|---|
 | Groq key | `GROQ_API_KEY` in `.env`, free from https://console.groq.com/keys. Nothing else in `.env` is used; the tokens between the services are made at every start |
-| Docker | 4 GB of memory, Compose 2.24.4 or newer. The memory is an estimate until the first start; `docker.log` then holds the measured use |
+| Docker | 4 GB of memory, Compose 2.24.4 or newer. The containers used 1.0 GB at the end of the first recording |
 | Disk | 10 GB |
-| Time | about two hours. A Mac is kept awake, but it has to stay open and on its charger |
+| Time | about an hour, the first recording took 55 minutes. A Mac is kept awake, but it has to stay open and on its charger |
 
 - **Each incident is saved as it finishes**, under `recordings/`, with the metrics, the logs, the
   webhooks, the agent's record and every model call. The results and the page
@@ -103,7 +129,8 @@ after Ctrl-C. Proposals are rejected, so nothing executes.
   failure and stays as it is.
 - **When the requests of a day are used up**, the recording waits until a tenth of them is back,
   which is enough for one incident, and goes on. Groq's free plan allows 100 requests a day and
-  8,000 tokens a minute for `openai/gpt-oss-20b` (December 2026); ten incidents need about 80.
+  8,000 tokens a minute for `openai/gpt-oss-20b` (December 2026). The first recording took 58
+  requests for the ten incidents and 7 for a second incident that one of the faults opened.
 
 The ten are development incidents, chosen in `configs/eval/recording.yaml` before any run: one of
 every fault, and a second one of F1 and F5, the only two that raise the same alert. `make inspect
@@ -112,6 +139,60 @@ RECORDED=1` shows them in the [run inspector](inspector.md).
 A rehearsal needs no key. A stand-in answers every request with the first option that the prompt
 offers, so it shows that the containers start, that the alerts fire and that incidents are saved,
 and nothing about the agent. It writes to `.tmp/rehearsal`, never to `results/`.
+
+## What went wrong
+
+The recording of 1 January 2027 is one run of each incident. Four diagnoses do not match the
+injected fault:
+
+| Incident | Injected | The agent said | What it relied on | What it had and did not use |
+|---|---|---|---|---|
+| Feature store latency, 946 ms | `dependency_latency` | `resource_limit` | A long queue at a low request rate | The feature store needed 1.87 s per fetch instead of about 0.01 s. The agent called that normal, because it is below the alert's 2 s for a whole request |
+| Feature worker crash | `pipeline_stalled` | `dependency_down` | The feature worker is down | Nothing. Component, runbook and action are right, only the name of the cause differs |
+| Traffic surge, 5.057 times | `capacity` | `data_quality` | Errors in the log, 13 minutes old, from the bad model deploy before | No prediction had failed in the last 5 minutes. 27 requests a second instead of about 10, which it took for unchanged traffic |
+| Traffic surge, 5.116 times | `capacity` | `bad_deploy` | Errors in the log, 12 minutes old, from the Redis outage before | No prediction had failed in the last 5 minutes. 29 requests a second, which it called moderate. No result mentions a deployment |
+
+- **Nothing says what is normal.** Three of the four begin in the first text that the agent writes,
+  the summary of the evidence, which calls the decisive number normal, unchanged or moderate. Every
+  later step builds on that summary. In both surges the injected cause was never among the
+  hypotheses. The runbooks name the normal values, and in all four cases the search found the right
+  one first or second, but the prompt of the diagnosis holds only one line about each, without these
+  values.
+- **Log lines have no age.** The evidence sums up the last 15 lines of 15 minutes without their
+  times. In five of the ten incidents, every error and warning in the log of the model server was
+  older than the fault. Two misses rest on such lines. So does one of the six matches, the second
+  feature store incident: it names the right cause because of the Redis outage before.
+- **The confidence says nothing.** It is high in all ten, and 19 of the 24 hypotheses are marked as
+  supported.
+- **The baseline.** The agent and the table differ in two incidents, the first feature store latency
+  and the worker crash, and both times the table is right. On the two surges both are wrong. Chance
+  alone puts two such cases on the same side half of the time, so ten incidents do not separate 6
+  from 8. A table from the alert's name to one action reaches 8 as well, as many as the agent's
+  proposals.
+- **Approval.** Seven proposals would have changed something, one of them in the second incident
+  that the Redis outage opened. Each waited for a decision, was rejected and did not run. A
+  recording does not start the executor, so it shows that the agent asks, and the unit tests show
+  that nothing runs without the answer. One of the seven was harmful: the rollback that the agent
+  proposed for the first surge would have brought back the broken model of the earlier incident,
+  see [Limitations](agent.md#limitations).
+
+How many of the statements have a source is in the [inspector's limits](inspector.md#limits).
+
+### Next step
+
+The agent is unchanged since this recording. The misses suggest two additions to the evidence, made
+before the model writes anything:
+
+1. **What is normal:** each reading next to its own median over the time before the alert, such as
+   27 requests a second, normally 10.
+2. **How old a log line is:** each event with the time since it was last written, such as 13
+   minutes.
+
+A third idea is a check in code: in three of the four misses the cause contradicts the runbook that
+the agent itself names, and in none of the six matches. The agent could be asked to look again.
+
+These ten incidents suggested the changes, so they cannot show that the changes work. 22 development
+incidents are left for that, and the 80 held-out ones stay closed until the agent is final.
 
 ## Tests
 

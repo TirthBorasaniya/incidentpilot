@@ -69,6 +69,16 @@ def test_registry_activate_and_roll_back(tmp_path):
     assert registry.read_active() == (first, b"one")
 
 
+def test_a_rollback_after_a_replaced_deploy_brings_the_bad_version_back(tmp_path):
+    """`previous` is the version before the last switch. docs/agent.md lists this as a limit."""
+    registry = ModelRegistry(tmp_path)
+    good = registry.register(b"good", source="initial", o_activate=True)
+    bad = registry.register(b"bad", source="fault-injector", o_activate=True)
+    registry.activate(good)
+
+    assert registry.activate("previous") == bad
+
+
 def test_registry_rejects_missing_version_and_empty_rollback(tmp_path):
     registry = ModelRegistry(tmp_path)
     registry.register(b"one", source="initial", o_activate=True)

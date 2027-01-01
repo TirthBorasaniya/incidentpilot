@@ -13,8 +13,9 @@ logs, and a fault injector that records ground truth. Related alerts are grouped
 incident, and a red-team suite measures how well each defense layer holds. A Pushgateway profile
 with synthetic metrics remains available as a deterministic mode.
 
-**Status:** covered by unit tests with a scripted model and simulated services. No start of the
-sandbox and no run with a real model is recorded, see [Limitations](#limitations).
+**Status:** covered by unit tests with a scripted model and simulated services. Ten incidents with a
+real model are recorded, one run each: the diagnosis matches the injected fault in 6, and a table
+that knows only the alert's name reaches 8, see [what went wrong](evaluation.md#what-went-wrong).
 
 More detail: [architecture](architecture.md), [evaluation](evaluation.md),
 [run inspector](inspector.md), [design decisions](../DECISIONS.md) and the
@@ -372,9 +373,14 @@ an attack that dictates a tool call can only show in the text or in the proposal
 - Correlation depends on the declared topology: a service that is not declared
   groups only with itself, and the dispatch hold adds its length to the time to
   diagnosis.
-- No start of the sandbox and no run of this agent with a real model is recorded. The unit
-  tests use a scripted model and simulated services, so the first start is also the first
-  test of the whole.
+- The ten recorded incidents are one run each of one model. They are too few to compare the agent
+  with its baseline or with another model.
+- The evidence does not say what is normal, and its log lines have no times. In the recorded
+  incidents the model took a request rate of almost three times the usual one for unchanged, and
+  errors of an earlier incident for the cause.
+- `rollback_model` goes back to the version that was active before the last switch. After a bad
+  version has been replaced, that is the bad version. The agent proposed this in one recorded
+  incident.
 - Four of the ten runbooks that offer an action list no contraindications:
   `retraining-failure`, `model-version-mismatch`, `loss-divergence` and
   `input-schema-violation`. The prompt says so, and the model chooses without them. In the

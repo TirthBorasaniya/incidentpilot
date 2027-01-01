@@ -39,7 +39,7 @@ from incidentpilot.replay.backend import load_recording
 REHEARSAL_DIR = REPO_ROOT / ".tmp" / "rehearsal"
 LOCK_PATH = REPO_ROOT / ".tmp" / "recording.lock"
 PAGE_NAME = "inspector.html"
-MINUTES_PER_INCIDENT = 11
+MINUTES_PER_INCIDENT = 6
 # who rejects the proposals, as the incident records it, instead of a person's Slack id from .env
 REJECTED_BY = "recording"
 
