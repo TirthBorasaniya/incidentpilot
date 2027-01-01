@@ -315,7 +315,8 @@ def test_the_page_says_what_a_citation_holds(run):
 def test_only_a_page_with_citations_explains_them(run):
     """The legend names the citation labels when a run has them."""
     assert "Cites step 3" in render_page([run])
-    assert "Cites" not in render_page([read_run(path) for path in EXAMPLES_LIST])
+    others_list = [read_run(path) for path in EXAMPLES_LIST if "compose" not in path.name]
+    assert others_list and "Cites" not in render_page(others_list)
 
 
 # ============= Unusual incidents =============

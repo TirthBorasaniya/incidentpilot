@@ -1,7 +1,7 @@
 # Sources and licenses of the example runs
 
-All four runs are under the MIT License. People, orders and addresses in the two shop runs are
-invented by the benchmarks.
+All runs are under the MIT License. People, orders and addresses in the two shop runs are invented
+by the benchmarks.
 
 ## incidentpilot_retraining.json and incidentpilot_feature_freshness.json
 
@@ -9,6 +9,19 @@ Source: this repository. The first IncidentPilot agent stored both runs on 4 Aug
 incidents were staged: a script reported the failure to the monitoring.
 Changed: exported from the database without the columns for the recommended action, the runbook
 titles and the status, which the page does not use.
+License: MIT License, Copyright (c) 2026 Tirth Borasaniya. The text is in the file LICENSE.
+
+## The ten incidents, compose-dev-F1-00.json to compose-dev-F5-01.json
+
+compose-dev-F1-00.json, compose-dev-F2-00.json, compose-dev-F3-00.json, compose-dev-F4-00.json,
+compose-dev-F5-00.json, compose-dev-F6-00.json, compose-dev-F7-00.json, compose-dev-F8-01.json,
+compose-dev-F1-01.json and compose-dev-F5-01.json
+
+Source: this repository. `make record` recorded them on 1 January 2027 at commit 8c58367. The
+faults were injected into the sandbox, and the agent's text is from openai/gpt-oss-20b through
+Groq. These are all ten incidents of the recording, in its order.
+Changed: the result line of the four wrong diagnoses says in addition what went wrong, and that of
+compose-dev-F1-01.json that its match rests on the wrong reason. The source line names the license.
 License: MIT License, Copyright (c) 2026 Tirth Borasaniya. The text is in the file LICENSE.
 
 ## tau_bench_retail_2.json

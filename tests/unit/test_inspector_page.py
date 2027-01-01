@@ -101,6 +101,17 @@ def test_the_page_loads_nothing_and_runs_only_its_own_script():
     assert not re.search(r"\b(?:src|srcset|action)=|@import|url\(|innerHTML|fetch\(", html)
 
 
+def says_the_same(said: str, had: str) -> bool:
+    """The same words, or one number that the statement rounds or writes as a percentage."""
+    if keys(said) == keys(had):
+        return True
+    (written,), (exact,) = keys(said), keys(had)
+    half_digit = 0.5 * 10 ** -len(written.partition(".")[2])
+    return any(
+        abs(float(exact) * factor - float(written)) <= half_digit + 1e-9 for factor in (1, 100)
+    )
+
+
 @pytest.mark.parametrize("path", EXAMPLES_LIST, ids=lambda path: path.stem)
 def test_every_button_opens_a_step_and_marks_the_words_of_the_statement(path):
     """The step exists, and the marked passage says the same as the statement."""
@@ -125,7 +136,7 @@ def test_every_button_opens_a_step_and_marks_the_words_of_the_statement(path):
             for passage in source.passages:
                 said = statement[passage.statement_start : passage.statement_end]
                 had = texts_dict[source.number][passage.step_start : passage.step_end]
-                assert keys(said) == keys(had)
+                assert says_the_same(said, had)
 
 
 def test_the_example_page_names_every_source_and_license():
@@ -158,6 +169,26 @@ def test_the_example_page_builds_without_installed_packages(tmp_path):
     subprocess.run(command, cwd=REPO_ROOT, env={"PYTHONPATH": "src"}, check=True)
 
     assert output.read_text(encoding="utf-8").count('<section class="run"') == len(EXAMPLES_LIST)
+
+
+def test_runs_of_one_group_stand_under_its_name():
+    """The name is written once before its runs, and a run without a group gets none."""
+    steps = (Step(0, QUESTION, "alert", "x"),)
+    runs_list = [
+        Run(name, f"run {name}", "o", steps, group=group)
+        for name, group in (("a", ""), ("b", "<First>"), ("c", "<First>"), ("d", "Second"))
+    ]
+    html = render_page(runs_list)
+    navigation = html[html.index("<nav") : html.index("</nav>")]
+
+    assert re.findall(r"<p>(.*?)</p>|>(run \w)<", navigation) == [
+        ("", "run a"),
+        ("&lt;First&gt;", ""),
+        ("", "run b"),
+        ("", "run c"),
+        ("Second", ""),
+        ("", "run d"),
+    ]
 
 
 def test_a_page_of_other_runs_claims_no_license():

@@ -1,6 +1,7 @@
 """Write recorded agent runs as one HTML page that shows where each statement comes from."""
 
 import argparse
+from dataclasses import replace
 from pathlib import Path
 
 from incidentpilot.inspector.incident import read_incident
@@ -13,13 +14,29 @@ from incidentpilot.inspector.run import Run
 REPO_ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES_DIR = REPO_ROOT / "examples" / "runs"
 RECORDINGS_DIR = REPO_ROOT / "recordings"
-# the order on the page
-EXAMPLES_LIST = [
-    "incidentpilot_retraining.json",
-    "incidentpilot_feature_freshness.json",
-    "tau_bench_retail_2.json",
-    "tau2_bench_retail_47.json",
-]
+# the groups of the page with their runs, both in the order of the page; the incidents in the order
+# in which they were recorded, because the log of one reaches into the next
+EXAMPLES_DICT = {
+    "Runs that went wrong": [
+        "incidentpilot_retraining.json",
+        "incidentpilot_feature_freshness.json",
+        "tau_bench_retail_2.json",
+        "tau2_bench_retail_47.json",
+    ],
+    "Ten incidents in the sandbox of this project. The agent's diagnosis matches the injected "
+    "fault in 6, a table that knows only the alert's name in 8": [
+        "compose-dev-F1-00.json",
+        "compose-dev-F2-00.json",
+        "compose-dev-F3-00.json",
+        "compose-dev-F4-00.json",
+        "compose-dev-F5-00.json",
+        "compose-dev-F6-00.json",
+        "compose-dev-F7-00.json",
+        "compose-dev-F8-01.json",
+        "compose-dev-F1-01.json",
+        "compose-dev-F5-01.json",
+    ],
+}
 KNOWN_IDS_SHOWN = 10
 
 
@@ -87,7 +104,11 @@ if __name__ == "__main__":
     elif args.runs:
         runs_list = [read_run(path) for path in args.runs]
     else:
-        runs_list = [read_run(EXAMPLES_DIR / name) for name in EXAMPLES_LIST]
+        runs_list = [
+            replace(read_run(EXAMPLES_DIR / name), group=group)
+            for group, names_list in EXAMPLES_DICT.items()
+            for name in names_list
+        ]
         licenses = (EXAMPLES_DIR / "LICENSES.md").read_text(encoding="utf-8")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(render_page(runs_list, licenses), encoding="utf-8")

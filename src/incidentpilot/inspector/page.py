@@ -405,6 +405,18 @@ def footer(licenses: str) -> str:
     )
 
 
+def run_links(runs_list: Sequence[Run]) -> str:
+    """One-line helper writing a link to every run, below the name of its group when it has one."""
+    lines_list = []
+    group = ""
+    for index, run in enumerate(runs_list, 1):
+        if run.group != group:
+            group = run.group
+            lines_list.append(f"<p>{visible(group)}</p>")
+        lines_list.append(f'<a href="#run-{index}">{visible(run.title)}</a>')
+    return "\n".join(lines_list)
+
+
 def render_page(runs_list: Sequence[Run], licenses: str = "") -> str:
     """
     Write the page.
@@ -423,9 +435,6 @@ def render_page(runs_list: Sequence[Run], licenses: str = "") -> str:
     """
     style = (ASSETS_DIR / "page.css").read_text(encoding="utf-8")
     script = (ASSETS_DIR / "page.js").read_text(encoding="utf-8")
-    links = "\n".join(
-        f'<a href="#run-{index}">{visible(run.title)}</a>' for index, run in enumerate(runs_list, 1)
-    )
     sections = "\n".join(RunPage(run, index).section() for index, run in enumerate(runs_list, 1))
     policy = (
         f"default-src 'none'; style-src {hash_source(style)}; script-src {hash_source(script)}; "
@@ -442,7 +451,7 @@ def render_page(runs_list: Sequence[Run], licenses: str = "") -> str:
         'come from: a result, a manual, the question, or nothing earlier.">\n'
         "<title>Where does each statement come from?</title>\n"
         f"<style>{style}</style>\n</head>\n<body>\n"
-        + intro.replace("<!-- runs -->", links)
+        + intro.replace("<!-- runs -->", run_links(runs_list))
         + f"<main>\n{sections}\n</main>\n{footer(licenses)}"
         '<button type="button" id="back" hidden>Back to the statement</button>\n'
         '<p id="said" role="status" class="hidden"></p>\n'

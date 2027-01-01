@@ -44,6 +44,7 @@ class Run:
     `origin` names the source and its license, `url` the original, `outcome` what is known about
     the result, and `notes` what the recording lacks. `question_name` and `reference_name` are the
     words for the question and the reference text on the page, for example "alert" and "runbook".
+    Runs in a row with the same `group` stand under that name in the navigation.
     """
 
     run_id: str
@@ -55,3 +56,4 @@ class Run:
     question_name: str = "question"
     reference_name: str = "reference text"
     url: str = ""
+    group: str = ""
