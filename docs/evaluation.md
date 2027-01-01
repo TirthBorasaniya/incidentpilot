@@ -123,4 +123,5 @@ The integration tests need a running sandbox and are selected with
 and the test that a replayed incident returns the same PromQL results as its live
 run. The `integration` GitHub workflow
 runs the Compose tests by manual dispatch and skips cleanly when its secrets are not
-set.
+set. The `rehearsal` workflow, also by manual dispatch, records the ten incidents in real
+containers with the stand-in for the model and needs no secret.

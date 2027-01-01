@@ -257,7 +257,19 @@ def test_the_pages_workflow_publishes_the_example_page_from_main():
     assert steps["actions/upload-pages-artifact"]["with"] == {"path": "site"}
 
 
+def test_the_rehearsal_workflow_is_manual_and_needs_no_secret():
+    """It may only read, and it runs the documented command with the stand-in for the model."""
+    raw = (REPO_ROOT / ".github" / "workflows" / "rehearsal.yml").read_text()
+    parsed = workflow("rehearsal.yml")
+    commands = [step.get("run") for step in parsed["jobs"]["record"]["steps"]]
+
+    assert list(parsed[True]) == ["workflow_dispatch"]
+    assert parsed["permissions"] == {"contents": "read"}
+    assert "secrets." not in raw
+    assert "make record REHEARSAL=1" in commands
+
+
 def test_no_workflow_runs_on_a_schedule_before_it_has_passed():
     """No workflow has a schedule trigger."""
-    for name in ("ci.yml", "integration.yml", "pages.yml"):
+    for name in ("ci.yml", "integration.yml", "pages.yml", "rehearsal.yml"):
         assert "schedule" not in workflow(name)[True]

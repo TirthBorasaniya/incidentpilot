@@ -1,0 +1,41 @@
+name: Rehearsal
+
+# records the ten incidents in real containers with a stand-in for the model, so it needs no key and
+# no secret. It shows that the sandbox starts, that every fault raises its alert, and that every
+# incident is saved. Manual dispatch, because it takes more than an hour.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.0"
+
+      - name: Install Python and dependencies
+        run: make setup
+
+      - name: Record the ten incidents
+        run: make record REHEARSAL=1
+
+      # an annotation can be read without opening the log
+      - name: Report the end of the recording
+        if: always()
+        run: echo "::notice::$(tail -n 12 .tmp/rehearsal/recordings/recording.log | tr '\n' '|')"
+
+      - name: Keep the recordings, the results and the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rehearsal
+          path: .tmp/rehearsal
+          # the folder begins with a dot
+          include-hidden-files: true
