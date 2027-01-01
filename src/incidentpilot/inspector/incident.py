@@ -19,6 +19,7 @@ from incidentpilot.inspector.run import (
     Run,
     Step,
 )
+from incidentpilot.inspector.sources import HYPHENS_DICT
 from incidentpilot.inspector.statements import split_sentences
 
 # ============= Constants =============
@@ -61,7 +62,7 @@ def cite(text: str, evidence_ids: Sequence[str]) -> str:
         ids_list = [
             evidence_id
             for evidence_id in evidence_ids
-            if not re.search(rf"\b{re.escape(evidence_id)}\b", sentence)
+            if not re.search(rf"\b{re.escape(evidence_id)}\b", sentence.translate(HYPHENS_DICT))
         ]
         lines_list.append(f"- {sentence}" + (f" ({', '.join(ids_list)})" if ids_list else ""))
     return "\n".join(lines_list)

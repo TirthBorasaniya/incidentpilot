@@ -17,6 +17,8 @@ from incidentpilot.inspector.run import EMPTY, ERROR, OBSERVED, QUESTION, REFERE
 
 # ============= Constants =============
 
+# hyphens that models write for a plain one; each is one character, so positions stay the same
+HYPHENS_DICT = str.maketrans({"\u2010": "-", "\u2011": "-"})
 MIN_WORDS = 4
 MIN_CONTENT_WORDS = 2
 # a number with thousands separators; words joined to an id, address or decimal number
@@ -145,6 +147,7 @@ def tokenize(text: str) -> tuple[Token, ...]:
     tokens : tuple[Token, ...]
         Tokens in order. A day and its year are two tokens, and so are a time and its seconds.
     """
+    text = text.translate(HYPHENS_DICT)
     tokens_list = []
     position = 0
     for moment in find_moments(text):

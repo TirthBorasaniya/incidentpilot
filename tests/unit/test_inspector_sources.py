@@ -93,10 +93,12 @@ def keys(text: str) -> list[str]:
         ("paypal_9497703", "PayPal 9497703"),
         ("exceeds", "exceeding"),
         ("#W2378156", "w2378156"),
+        ("model\u2011server", "model-server"),
+        ("30\u2011minute", "30 minute"),
     ],
 )
 def test_the_same_value_written_two_ways_is_one_word(written, other):
-    """Separators, units, rounding noise and endings do not hide a match."""
+    """Separators, units, rounding noise, endings and a typographic hyphen do not hide a match."""
     if written.startswith("paypal"):
         assert keys(written)[1] == keys(other)[1] == "9497703"
     else:

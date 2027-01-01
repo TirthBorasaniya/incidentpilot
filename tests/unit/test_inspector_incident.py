@@ -13,7 +13,7 @@ import pytest
 
 from incidentpilot.common.audit import get_incident, init_db, log_incident, read_model_calls
 from incidentpilot.graph.build import build_graph
-from incidentpilot.inspector.incident import read_incident
+from incidentpilot.inspector.incident import cite, read_incident
 from incidentpilot.inspector.page import render_page
 from incidentpilot.inspector.readers import read_run
 from incidentpilot.inspector.run import (
@@ -222,6 +222,20 @@ def test_every_sentence_of_a_claim_keeps_its_citations(run):
 
     assert "- Predictions fail. (ev-2, ev-6)\n- 187 failed. (ev-2, ev-6)" in text
     assert "31% (ev-1).\n" in text
+
+
+def test_a_citation_with_a_typographic_hyphen_is_recognized():
+    """A model writes ev-3 with a hyphen that keeps the line together. It is the same citation, no
+    number that is missing everywhere, and it is not added a second time."""
+    said = "Redis does not answer (ev\u20113)."
+    steps = [
+        Step(0, QUESTION, "alert", "ServiceDown"),
+        Step(1, OBSERVED, "query_prometheus", "service=redis=0", cited_as="ev-3"),
+    ]
+    finding = find_sources(said, steps)
+
+    assert [source.number for source in finding.cited] == [1] and finding.missing == ()
+    assert cite(said, ["ev-3"]) == f"- {said}"
 
 
 def test_a_citation_is_compared_with_the_evidence(run):
