@@ -137,6 +137,15 @@ def test_every_model_call_is_stored_with_what_it_used(tmp_path):
     assert used == state["budget"]["tokens_used"] > 0
 
 
+def test_the_model_gets_room_to_reason_before_it_answers(tmp_path):
+    """Every request asks for little reasoning and leaves room for it next to the JSON."""
+    _, deps = run(tmp_path)
+
+    for request in deps.scripted.requests_list:
+        assert request["reasoning_effort"] == "low"
+        assert request["max_completion_tokens"] >= 2000
+
+
 def test_invalid_citations_after_repair_give_low_confidence_with_supported_claims(tmp_path):
     """A diagnosis citing unknown ids twice keeps only its supported claims at low confidence."""
     bad_diagnosis = {

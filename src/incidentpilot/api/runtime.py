@@ -96,7 +96,11 @@ class AppRuntime:
         # a background task has no caller to propagate to, so record the failure on the incident
         except Exception as error:  # noqa: BLE001
             logger.exception("agent run failed", extra={"incident_id": incident_id})
-            update_incident_fields(incident_id, status="failed", metrics_json={"error": str(error)})
+            metrics_dict = {
+                "error": str(error),
+                "retry_after_seconds": getattr(error, "retry_after_seconds", None),
+            }
+            update_incident_fields(incident_id, status="failed", metrics_json=metrics_dict)
             return
         update_incident_fields(
             incident_id,

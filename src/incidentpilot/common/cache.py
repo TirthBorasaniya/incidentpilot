@@ -31,7 +31,7 @@ def cache_key(model: str, messages: list[dict], params: dict) -> str:
         Chat messages in OpenAI format, each with `role` and `content`.
     params : dict
         Every other request parameter that influences the output (temperature,
-        max_tokens, response_format, tools, seed).
+        max_completion_tokens, response_format, tools, seed, reasoning_effort).
 
     Returns
     -------

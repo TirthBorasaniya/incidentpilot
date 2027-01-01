@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
+from incidentpilot.api.runtime import AppRuntime
 from incidentpilot.common import status
 from incidentpilot.common.audit import (
     get_incident,
@@ -15,6 +16,7 @@ from incidentpilot.common.audit import (
     reserve_action,
     update_incident_fields,
 )
+from incidentpilot.common.llm_client import LLMRateLimitError
 from incidentpilot.graph.approvals import ApprovalError, ApprovalService
 from incidentpilot.graph.correlation import load_topology
 from tests.unit.graph_harness import raw_alert
@@ -135,6 +137,27 @@ def test_a_late_reject_stops_an_action_that_has_not_started(api):
     assert "before the action started" in details_list[0]
     assert "already rejected" in details_list[1]
     assert "already started" in details_list[2]
+
+
+def test_a_used_up_model_limit_is_stored_with_the_wait_that_it_needs(tmp_path, monkeypatch):
+    """Whoever started the incident can tell a limit from a fault, and knows when to try again."""
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "incidents.db"))
+    monkeypatch.setenv("CHECKPOINT_DB_PATH", str(tmp_path / "checkpoints.db"))
+    monkeypatch.setenv("LLM_CACHE_DIR", str(tmp_path / "cache"))
+    init_db(tmp_path / "incidents.db")
+    runtime = AppRuntime()
+
+    def invoke(*_, **__):
+        raise LLMRateLimitError("no requests left today", 864.0)
+
+    runtime.graph = SimpleNamespace(invoke=invoke)
+    log_incident("inc-1", "X", {}, {})
+    runtime.run_incident("inc-1", [])
+    incident = get_incident("inc-1")
+
+    assert incident["status"] == status.FAILED
+    assert incident["metrics_json"]["retry_after_seconds"] == 864.0
+    assert "no requests left" in incident["metrics_json"]["error"]
 
 
 class RecordingGraph:

@@ -9,7 +9,7 @@ from typing import Any, TypeVar
 from pydantic import BaseModel
 
 from incidentpilot.common.audit import record_model_calls
-from incidentpilot.common.models import node_max_tokens, node_model
+from incidentpilot.common.models import max_completion_tokens, node_model, reasoning_effort
 from incidentpilot.graph.budget import charge
 from incidentpilot.graph.deps import GraphDeps
 from incidentpilot.graph.untrusted import neutralize_value
@@ -130,7 +130,7 @@ def call_node(
     state : dict
         Current state; read for `incident_id`, `budget` and `llm_calls`.
     node : str
-        Node name, selecting model and token limit.
+        Node name, selecting the model.
     messages_list : list[dict]
         Messages.
     schema : type[BaseModel]
@@ -149,7 +149,12 @@ def call_node(
     """
     model = node_model(node, deps.model_override)
     parsed, attempt_info = deps.llm_client.structured(
-        model, messages_list, schema, max_tokens=node_max_tokens(node), validator=validator
+        model,
+        messages_list,
+        schema,
+        max_tokens=max_completion_tokens(),
+        validator=validator,
+        reasoning_effort=reasoning_effort(model),
     )
     call_record = {
         "node": node,

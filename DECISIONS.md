@@ -237,3 +237,10 @@ Context: under D-018 the workflow waited for a first run by hand, and none was s
 Decision: `ci.yml` starts on every push to any branch, on pull requests to `main`, and by hand. The integration workflow stays manual, because it needs Docker, a model key and the shared tokens.
 Alternatives: pushes to `main` only (rejected: a push to a work branch would go unchecked); keep waiting for a green run by hand (rejected: nothing reminds anyone to start it).
 Consequences: a push that moves two branches starts two runs of the same commit. A failing test is visible on the public repository.
+
+## D-035: Model requests are spaced within the limits of a free plan
+Status: accepted (2026-12-31)
+Context: Groq's free plan allows 8,000 tokens a minute, 200,000 tokens a day and, since December 2026, 100 requests a day for each model. The client sent a refused request again up to fifteen times in quick succession, so a used-up limit ended in a failed incident after as many wasted requests. `openai/gpt-oss-20b` also reasons before it answers, which counts as completion tokens: a limit of 400 to 900 tokens left little room for the JSON.
+Decision: every response names the tokens that are left in the minute, and a request waits until it fits. A refused request waits as long as the provider asks, up to two minutes. A longer wait means a daily limit: the incident fails at once, and its record holds the wait. Every node gets 2,000 completion tokens, and the two gpt-oss models reason with low effort.
+Alternatives: a paid plan (rejected: the project has to run for free); waiting for a daily limit inside an incident (rejected: the fault would stay in the system for hours); the default effort of the model (rejected: it uses more of the 200,000 tokens a day, and no measurement shows a benefit).
+Consequences: the times from alert to diagnosis include the waits, so they say nothing about the agent on such a plan. Changed request parameters make older cache entries misses. Whether low effort costs accuracy is not measured.

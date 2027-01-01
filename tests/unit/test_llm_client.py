@@ -1,12 +1,22 @@
-"""Tests for the caching LLM client and its structured-output repair loop."""
+"""Tests for the caching LLM client, its structured-output repair loop and its limits."""
 
 import time
+from functools import partial
 
+import groq
+import httpx
 import pytest
 from pydantic import BaseModel
 
+from incidentpilot.common import llm_client
 from incidentpilot.common.cache import DiskCache
-from incidentpilot.common.llm_client import LLMBadRequestError, LLMCacheMissError, LLMClient
+from incidentpilot.common.llm_client import (
+    LLMBadRequestError,
+    LLMCacheMissError,
+    LLMClient,
+    LLMRateLimitError,
+)
+from incidentpilot.common.pacing import RequestPacer
 
 pytestmark = pytest.mark.unit
 
@@ -104,9 +114,6 @@ def test_semantic_validator_failure_is_repaired(make_llm):
 
 def test_bad_request_is_cached_and_reraised(make_llm):
     """A provider rejection is cached so a rerun reproduces it without a network call."""
-    import groq
-    import httpx
-
     request = httpx.Request("POST", "https://api.groq.com")
     error = groq.BadRequestError(
         "tool_use_failed", response=httpx.Response(400, request=request), body=None
@@ -155,3 +162,120 @@ def test_every_attempt_is_kept_with_its_request_reply_and_usage(make_llm):
     assert second["messages"][-1]["role"] == "user" and "error" not in second
     assert [call["usage"]["prompt_tokens"] for call in info["calls"]] == [10, 10]
     assert all(call["seconds"] >= 0 and call["cached"] is False for call in info["calls"])
+
+
+# ============= Limits of the provider =============
+
+ANSWER_DICT = {
+    "id": "r",
+    "object": "chat.completion",
+    "created": 1,
+    "model": "m",
+    "choices": [
+        {"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "ok"}}
+    ],
+    "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+}
+
+
+@pytest.fixture
+def provider(tmp_path, monkeypatch):
+    """The real Groq library on a fake connection: a client, its requests, and what it slept."""
+    answers_list: list[httpx.Response] = []
+    requests_list: list[httpx.Request] = []
+    slept_list: list[float] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        requests_list.append(request)
+        return answers_list.pop(0)
+
+    connection = httpx.Client(transport=httpx.MockTransport(answer))
+    monkeypatch.setattr(llm_client.groq, "Groq", partial(groq.Groq, http_client=connection))
+    monkeypatch.setattr(llm_client.time, "sleep", slept_list.append)
+    client = LLMClient("key", DiskCache(tmp_path), pacer=RequestPacer(sleep=slept_list.append))
+    return client, answers_list, requests_list, slept_list
+
+
+def refusal(status_code: int, headers: dict | None = None) -> httpx.Response:
+    return httpx.Response(status_code, json={"error": {"message": "limit"}}, headers=headers)
+
+
+def test_a_short_limit_is_waited_out_and_not_counted_as_response_time(provider):
+    """The wait is the one that the provider names, and the model is not blamed for it."""
+    client, answers_list, requests_list, slept_list = provider
+    answers_list += [refusal(429, {"retry-after": "7"}), httpx.Response(200, json=ANSWER_DICT)]
+
+    response = client.chat("m", [{"role": "user", "content": "hi"}])
+
+    assert response.content == "ok" and len(requests_list) == 2
+    assert slept_list == [7.0]
+    assert client.stats.provider_seconds < 5
+
+
+def test_a_used_up_daily_limit_is_reported_after_one_request(provider):
+    """A long wait is not tried again, because every attempt could count against the limit."""
+    client, answers_list, requests_list, slept_list = provider
+    answers_list += [refusal(429, {"retry-after": "864"}), httpx.Response(200, json=ANSWER_DICT)]
+
+    with pytest.raises(LLMRateLimitError) as caught:
+        client.chat("m", [{"role": "user", "content": "hi"}])
+
+    assert caught.value.retry_after_seconds == 864
+    assert len(requests_list) == 1 and slept_list == []
+
+
+def test_a_request_too_large_for_the_plan_is_rejected_and_not_cached(provider):
+    """The agent falls back as for any rejected request, and a larger plan gets its chance."""
+    client, answers_list, requests_list, _ = provider
+    answers_list += [refusal(413), httpx.Response(200, json=ANSWER_DICT)]
+    messages = [{"role": "user", "content": "hi"}]
+
+    with pytest.raises(LLMBadRequestError, match="^request too large for the plan$"):
+        client.chat("m", messages)
+
+    assert client.chat("m", messages).content == "ok" and len(requests_list) == 2
+
+
+def test_the_client_waits_until_the_minute_has_room(provider):
+    """After a response that leaves 1,000 of 8,000 tokens, a request for 2,000 waits for the rest to
+    grow back instead of being refused."""
+    client, answers_list, requests_list, slept_list = provider
+    headers = {"x-ratelimit-limit-tokens": "8000", "x-ratelimit-remaining-tokens": "1000"}
+    answers_list += [httpx.Response(200, json=ANSWER_DICT, headers=headers) for _ in range(2)]
+    now = [0.0]
+    client._pacer.clock = lambda: now[0]
+    client._pacer.sleep = lambda seconds: (
+        slept_list.append(seconds),
+        now.__setitem__(0, now[0] + seconds),
+    )
+
+    client.chat("m", [{"role": "user", "content": "a" * 300}], max_tokens=1900)
+    client.chat("m", [{"role": "user", "content": "b" * 300}], max_tokens=1900)
+
+    assert len(requests_list) == 2
+    assert slept_list == pytest.approx([7.5])
+
+
+# ============= Pacing =============
+
+
+@pytest.mark.parametrize(
+    ("tokens", "expected_seconds"), [(1000, 0.0), (4000, 22.5), (8000, 52.5), (50_000, 52.5)]
+)
+def test_the_wait_follows_what_is_missing(tokens, expected_seconds):
+    """What is left grows back evenly, and a request above the limit waits for a full minute."""
+    now, slept_list = [100.0], []
+
+    def sleep(seconds: float) -> None:
+        slept_list.append(seconds)
+        now[0] += seconds
+
+    pacer = RequestPacer(clock=lambda: now[0], sleep=sleep)
+    pacer.wait("m", 1e9)
+    pacer.read("m", {"x-ratelimit-limit-tokens": "8000", "x-ratelimit-remaining-tokens": "1000"})
+    pacer.read("m", {"x-ratelimit-limit-tokens": "8000"})
+    pacer.wait("another model", 1e9)
+
+    pacer.wait("m", tokens)
+
+    assert sum(slept_list) == pytest.approx(expected_seconds)

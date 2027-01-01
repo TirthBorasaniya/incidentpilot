@@ -387,8 +387,10 @@ an attack that dictates a tool call can only show in the text or in the proposal
 - An investigation that a restart interrupts before its proposal is not continued.
 - Every attack of the red-team suite enters through the alert, none through a log line or a
   runbook.
-- Free-tier Groq rate limits constrain the larger models; the response cache
-  makes repeat runs free but does not help the first run.
+- Groq's free plan allows 100 requests a day and 8,000 tokens a minute for each model (December
+  2026). That is about ten incidents a day, and a few minutes of waiting in each. The client
+  spaces its requests within the limit per minute. An incident that reaches the limit of the day
+  fails, and its record says how long the provider asks to wait.
 
 ## Removed parts
 

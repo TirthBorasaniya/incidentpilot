@@ -23,9 +23,12 @@ nodes:
   diagnose: openai/gpt-oss-20b
   propose: openai/gpt-oss-20b
 
-max_tokens:
-  summarize_evidence: 700
-  hypothesize: 600
-  test_hypotheses: 500
-  diagnose: 900
-  propose: 400
+# most tokens of one reply. A model reasons before it answers, and that counts too: with too little
+# room the JSON is cut off. A request also has to fit into a plan with 8,000 tokens a minute
+max_completion_tokens: 2000
+
+# how much a model reasons; one that is not listed keeps its own default. Low, because reasoning
+# counts against every limit, and a free plan has 200,000 tokens a day
+reasoning_effort:
+  openai/gpt-oss-20b: low
+  openai/gpt-oss-120b: low

@@ -35,9 +35,14 @@ def node_model(node: str, override: str | None = None) -> str:
     return nodes_dict.get(node, nodes_dict["default"])
 
 
-def node_max_tokens(node: str, default: int = 800) -> int:
-    """One-line helper returning the completion token limit for a node."""
-    return int(models_config().get("max_tokens", {}).get(node, default))
+def max_completion_tokens() -> int:
+    """One-line helper returning the completion token limit of every node."""
+    return int(models_config()["max_completion_tokens"])
+
+
+def reasoning_effort(model: str) -> str | None:
+    """One-line helper returning how much a model reasons, None for its own default."""
+    return models_config()["reasoning_effort"].get(model)
 
 
 def cost_usd(per_model_tokens: dict[str, dict[str, int]]) -> float:
