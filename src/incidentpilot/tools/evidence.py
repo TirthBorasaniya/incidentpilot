@@ -12,7 +12,8 @@ from incidentpilot.tools.validation import ToolInputError
 
 # ============= Constants =============
 
-MAX_SERIES_IN_SUMMARY = 6
+# enough for every scrape target of the sandbox, so that the one that is down is never left out
+MAX_SERIES_IN_SUMMARY = 8
 MAX_LOG_EVENTS_IN_SUMMARY = 5
 SIGNIFICANT_LEVELS = frozenset({"WARNING", "ERROR", "CRITICAL"})
 

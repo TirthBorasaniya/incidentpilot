@@ -55,8 +55,3 @@ scrape_configs:
     static_configs:
       - targets: ["redis-exporter:9121"]
         labels: {service: redis}
-
-  - job_name: incidentpilot
-    static_configs:
-      - targets: ["incidentpilot:8000"]
-        labels: {service: incidentpilot}

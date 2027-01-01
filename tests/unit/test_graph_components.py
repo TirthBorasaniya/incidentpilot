@@ -2,9 +2,11 @@
 summaries used by the graph."""
 
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+import yaml
 from qdrant_client import models
 
 from incidentpilot.graph.nodes.evidence import evidence_plan
@@ -19,6 +21,8 @@ from incidentpilot.tools.templates import render_template, validate_promql
 from incidentpilot.tools.validation import ToolInputError
 
 pytestmark = pytest.mark.unit
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 # ============= Sparse and hybrid retrieval =============
@@ -180,6 +184,18 @@ def test_promql_summaries():
     assert "first=0.01 last=0.31" in summarize_promql(
         ranged, [{"metric": {"service": "model-server"}, "values": [[1, "0.01"], [2, "0.31"]]}]
     )
+
+
+def test_the_evidence_shows_every_scrape_target():
+    """Each job of the sandbox has its place, so the target that is down is never left out."""
+    config = yaml.safe_load((REPO_ROOT / "sandbox/prometheus/prometheus.yml").read_text())
+    jobs_list = [job["job_name"] for job in config["scrape_configs"]]
+    result = [{"metric": {"job": job}, "value": [1, "0"]} for job in jobs_list]
+
+    summary = summarize_promql(render_template("targets_up"), result)
+
+    assert all(f"job={job}=0" in summary for job in jobs_list)
+    assert "more series" not in summary
 
 
 def test_log_summary_counts_levels_and_events():
