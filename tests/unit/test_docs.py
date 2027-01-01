@@ -29,6 +29,7 @@ DOC_FILES_LIST = [
 RESULT_STEMS_LIST = [
     "index_stats",
     "sandbox_fault_alerts_compose",
+    "recorded_incidents",
     "e1_incident_benchmark",
     "e2_recovery",
     "e3_security",

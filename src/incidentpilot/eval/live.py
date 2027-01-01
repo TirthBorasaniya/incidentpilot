@@ -1,6 +1,6 @@
 """Live harness: injects a planned fault into the running sandbox, lets the agent handle
 it end to end, optionally approves the proposal through the same resume path the Slack
-handler uses, records the incident, and restores the sandbox."""
+handler uses, and restores the sandbox."""
 
 import logging
 import time
@@ -11,7 +11,6 @@ import httpx
 
 from incidentpilot.common import status
 from incidentpilot.eval.manifest import FaultManifestEntry, read_manifest
-from incidentpilot.replay.recorder import IncidentRecorder
 
 logger = logging.getLogger(__name__)
 
@@ -19,6 +18,8 @@ logger = logging.getLogger(__name__)
 
 POLL_SECONDS = 5.0
 HTTP_TIMEOUT_SECONDS = 30.0
+# restoring the baseline can restart several containers, each of which gets ten seconds to stop
+INJECTOR_TIMEOUT_SECONDS = 180.0
 
 
 @dataclass
@@ -45,7 +46,7 @@ class LiveConfig:
 class LiveHarness:
     """Runs one planned incident at a time against the live stack."""
 
-    def __init__(self, config: LiveConfig, recorder: IncidentRecorder | None):
+    def __init__(self, config: LiveConfig):
         """
         Bind the harness to the live stack.
 
@@ -53,11 +54,8 @@ class LiveHarness:
         ----------
         config : LiveConfig
             Endpoints and timeouts.
-        recorder : IncidentRecorder | None
-            Recorder; None skips recording.
         """
         self.config = config
-        self.recorder = recorder
         self.http = httpx.Client(timeout=HTTP_TIMEOUT_SECONDS)
 
     # ============= Stack helpers =============
@@ -80,6 +78,7 @@ class LiveHarness:
         self.http.post(
             f"{self.config.injector_url}/clear",
             headers={"X-Injector-Token": self.config.injector_token},
+            timeout=INJECTOR_TIMEOUT_SECONDS,
         ).raise_for_status()
 
     def wait_until_quiet(self) -> bool:
@@ -182,7 +181,7 @@ class LiveHarness:
 
     def run_incident(self, planned: dict, o_approve: bool) -> dict:
         """
-        Inject, observe, decide, wait for closure, record, and restore.
+        Inject, observe, decide, wait for closure, and restore.
 
         Parameters
         ----------
@@ -194,10 +193,12 @@ class LiveHarness:
         Returns
         -------
         outcome_dict : dict
-            `{incident_id, agent_incidents, decisions, timing, recording}`.
+            `{incident_id, agent_incidents, decisions, timing, manifest, o_quiet_before}`. The
+            last one is False when an alert was still firing at the injection.
         """
         self.clear()
-        if not self.wait_until_quiet():
+        o_quiet_before = self.wait_until_quiet()
+        if not o_quiet_before:
             logger.warning("alerts still firing before %s", planned["incident_id"])
         time.sleep(planned.get("start_delay_seconds", 0))
 
@@ -209,6 +210,7 @@ class LiveHarness:
                 for key in ("incident_id", "fault_id", "split", "seed", "params", "distractor")
             },
             headers={"X-Injector-Token": self.config.injector_token},
+            timeout=INJECTOR_TIMEOUT_SECONDS,
         ).raise_for_status()
 
         settled_list = self.wait_for_settled(injected_at.isoformat())
@@ -244,16 +246,11 @@ class LiveHarness:
                 for incident in closed_list
             ],
         }
-        recording_path = None
-        if self.recorder is not None:
-            recording_path = self.recorder.record(
-                entry, agent_ids_list, injected_at, closed_at, live_timing=timing_dict
-            )
         return {
             "incident_id": planned["incident_id"],
             "agent_incidents": closed_list,
             "decisions": decisions_dict,
             "timing": timing_dict,
-            "recording": str(recording_path) if recording_path else None,
             "manifest": entry.model_dump(mode="json"),
+            "o_quiet_before": o_quiet_before,
         }

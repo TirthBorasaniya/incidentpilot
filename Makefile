@@ -64,9 +64,12 @@ sandbox-logs:
 check-faults:
 	$(RUN) python scripts/check_fault_alerts.py
 
-# records every planned incident for replay; SPLIT=dev or SPLIT=heldout
+# checks what is needed, starts the sandbox and the agent, records the ten incidents of
+# configs/eval/recording.yaml, and stops; started again, it continues. CHECK=1 only checks,
+# REHEARSAL=1 uses a stand-in for the model, ONLY="id id" or SPLIT=dev or heldout records others
 record:
-	$(RUN) python scripts/run_live_incidents.py $(if $(SPLIT),--split $(SPLIT)) --skip-recorded
+	$(RUN) python scripts/run_live_incidents.py $(if $(CHECK),--check) \
+		$(if $(REHEARSAL),--rehearsal) $(if $(SPLIT),--split $(SPLIT)) $(if $(ONLY),--only $(ONLY))
 
 # ============= Demo =============
 
@@ -80,10 +83,11 @@ record-demo:
 
 # ============= Inspector =============
 
-# writes the example runs, RUNS="a.json b.json", or INCIDENT=<id> from data/agent/incidents.db as
-# one page to .tmp/inspector.html
+# writes the example runs, RUNS="a.json b.json", INCIDENT=<id> from data/agent/incidents.db, or with
+# RECORDED=1 the recorded incidents as one page to .tmp/inspector.html
 inspect:
-	$(RUN) python scripts/inspect_run.py $(if $(INCIDENT),--incident $(INCIDENT)) $(RUNS)
+	$(RUN) python scripts/inspect_run.py $(if $(INCIDENT),--incident $(INCIDENT)) \
+		$(if $(RECORDED),--recorded) $(RUNS)
 
 # ============= MCP =============
 

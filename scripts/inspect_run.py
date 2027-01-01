@@ -12,6 +12,7 @@ from incidentpilot.inspector.run import Run
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES_DIR = REPO_ROOT / "examples" / "runs"
+RECORDINGS_DIR = REPO_ROOT / "recordings"
 # the order on the page
 EXAMPLES_LIST = [
     "incidentpilot_retraining.json",
@@ -57,12 +58,21 @@ def read_stored_incident(incident_id: str, database: Path) -> Run:
     return read_incident(incident, read_model_calls(incident_id, database))
 
 
+def recorded_runs(recordings_dir: Path) -> list[Run]:
+    """One-line helper reading the run files that `make record` wrote, in the order of their ids."""
+    paths_list = sorted(recordings_dir.glob("*/run.json"))
+    if not paths_list:
+        raise SystemExit(f"no recorded incident in {recordings_dir}; `make record` makes them")
+    return [read_run(path) for path in paths_list]
+
+
 # ============= Main =============
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("runs", nargs="*", type=Path, help="run files; the examples when empty")
     parser.add_argument("--incident", help="id of an incident of the agent instead of run files")
+    parser.add_argument("--recorded", action="store_true", help="the incidents in recordings/")
     parser.add_argument(
         "--database", type=Path, default=REPO_ROOT / "data" / "agent" / "incidents.db"
     )
@@ -72,6 +82,8 @@ if __name__ == "__main__":
     licenses = ""
     if args.incident:
         runs_list = [read_stored_incident(args.incident, args.database)]
+    elif args.recorded:
+        runs_list = recorded_runs(RECORDINGS_DIR)
     elif args.runs:
         runs_list = [read_run(path) for path in args.runs]
     else:

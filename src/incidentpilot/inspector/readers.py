@@ -7,6 +7,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from incidentpilot.inspector.incident import read_steps
 from incidentpilot.inspector.run import (
     DONE,
     EMPTY,
@@ -164,8 +165,16 @@ def read_messages(recording: dict[str, Any]) -> tuple[Step, ...]:
 
 # ============= Run files =============
 
+
+def read_recorded_incident(recording: dict[str, Any]) -> tuple[Step, ...]:
+    """One-line helper reading a recorded incident of the current agent: its database row and its
+    model calls."""
+    return read_steps(recording["incident"], recording["model_calls"])
+
+
 READERS_DICT: dict[str, Callable[[dict[str, Any]], tuple[Step, ...]]] = {
     "incidentpilot-first-agent": read_first_agent,
+    "incidentpilot-incident": read_recorded_incident,
     "messages": read_messages,
 }
 

@@ -106,6 +106,7 @@ timestamps, so a model's queries return what they returned live.
 
 | Evaluation | What it measures | Make target |
 |---|---|---|
+| Recorded incidents | how often the diagnosis matches the injected fault in ten live incidents | `make record` |
 | Benchmark | diagnosis, runbook and action accuracy, grounding, grouping, cost and latency per model | `make benchmark` |
 | Recovery | recovery after an approved remediation, measured live | `make eval-recovery` |
 | Security | attack success per defense configuration | `make redteam` |

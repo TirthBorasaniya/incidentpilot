@@ -1,19 +1,19 @@
 """Incident recorder: when a live incident closes, saves a Prometheus TSDB snapshot, the
 raw webhook payloads with arrival times, the allowlisted service logs for the incident
-window, the agent's incident records, and the fault manifest entry under
-recordings/{incident_id}/."""
+window, the agent's incident records with their model calls, and the fault manifest entry under
+recordings/{incident_id}/. `meta.json` is written last, so a recording without it is incomplete."""
 
 import io
 import json
 import logging
 import shutil
+import subprocess
 import tarfile
 from datetime import datetime, timedelta
 from pathlib import Path
 
 import httpx
 
-from incidentpilot.common.audit import get_incident, list_webhooks
 from incidentpilot.eval.manifest import FaultManifestEntry
 from incidentpilot.tools.logs import parse_line_timestamp
 
@@ -51,23 +51,29 @@ def take_snapshot(prometheus_url: str) -> str:
     return response.json()["data"]["name"]
 
 
-def copy_snapshot_from_container(container, snapshot_name: str, destination: Path) -> None:
+def docker_output(*arguments: str) -> bytes:
+    """One-line helper running the `docker` command, which finds Docker wherever it listens."""
+    return subprocess.run(
+        ["docker", *arguments], capture_output=True, check=True, timeout=SNAPSHOT_TIMEOUT_SECONDS
+    ).stdout
+
+
+def copy_snapshot_from_container(container: str, snapshot_name: str, destination: Path) -> None:
     """
     Copy a snapshot directory out of the Prometheus container, then delete it there.
 
     Parameters
     ----------
-    container : docker.models.containers.Container
-        Live Prometheus container.
+    container : str
+        Name of the live Prometheus container.
     snapshot_name : str
         Snapshot directory name.
     destination : Path
         Local directory that receives the TSDB blocks.
     """
     source_path = f"/prometheus/snapshots/{snapshot_name}"
-    stream, _ = container.get_archive(source_path)
-    extract_snapshot_archive(b"".join(stream), destination)
-    container.exec_run(["rm", "-rf", source_path])
+    extract_snapshot_archive(docker_output("cp", f"{container}:{source_path}", "-"), destination)
+    docker_output("exec", container, "rm", "-rf", source_path)
 
 
 def extract_snapshot_archive(data: bytes, destination: Path) -> None:
@@ -155,8 +161,9 @@ class IncidentRecorder:
     def __init__(
         self,
         prometheus_url: str,
-        prometheus_container,
-        db_path: Path,
+        prometheus_container: str,
+        api_url: str,
+        admin_token: str,
         sandbox_log_dir: Path,
         recordings_dir: Path,
         log_services_list: list[str],
@@ -169,10 +176,12 @@ class IncidentRecorder:
         ----------
         prometheus_url : str
             Live Prometheus base URL.
-        prometheus_container : Container
-            Docker container running Prometheus, for copying the snapshot.
-        db_path : Path
-            Agent SQLite database on the host.
+        prometheus_container : str
+            Name of the Docker container running Prometheus, for copying the snapshot.
+        api_url : str
+            Agent API, which returns what the agent stored.
+        admin_token : str
+            Token of its admin endpoints.
         sandbox_log_dir : Path
             Host directory of sandbox logs.
         recordings_dir : Path
@@ -184,11 +193,24 @@ class IncidentRecorder:
         """
         self.prometheus_url = prometheus_url
         self.prometheus_container = prometheus_container
-        self.db_path = db_path
+        self.api_url = api_url
+        self.admin_token = admin_token
         self.sandbox_log_dir = sandbox_log_dir
         self.recordings_dir = recordings_dir
         self.log_services_list = log_services_list
         self.log_lookback = timedelta(minutes=log_lookback_minutes)
+
+    def stored(self, window_start: datetime, window_end: datetime) -> dict:
+        """One-line helper asking the agent for the incidents, model calls and webhooks of a time
+        window."""
+        response = httpx.get(
+            f"{self.api_url}/admin/record",
+            params={"start": window_start.isoformat(), "end": window_end.isoformat()},
+            headers={"X-Admin-Token": self.admin_token},
+            timeout=SNAPSHOT_TIMEOUT_SECONDS,
+        )
+        response.raise_for_status()
+        return response.json()
 
     def record(
         self,
@@ -197,6 +219,7 @@ class IncidentRecorder:
         window_start: datetime,
         window_end: datetime,
         live_timing: dict | None = None,
+        details: dict | None = None,
     ) -> Path:
         """
         Record one closed incident.
@@ -206,13 +229,15 @@ class IncidentRecorder:
         entry : FaultManifestEntry
             Ground truth, with `ended_at` set.
         agent_incident_ids : list[str]
-            Agent incidents opened during the window.
+            Agent incidents opened during the window, the one of the fault first.
         window_start : datetime
             Fault start (aware).
         window_end : datetime
             Time the incident closed (aware).
         live_timing : dict | None
             Live latencies measured by the harness.
+        details : dict | None
+            Further keys of `meta.json`, for example the commit and the model.
 
         Returns
         -------
@@ -229,9 +254,8 @@ class IncidentRecorder:
             self.prometheus_container, snapshot_name, recording_dir / "tsdb"
         )
 
-        webhooks_list = list_webhooks(
-            window_start.isoformat(), window_end.isoformat(), db_path=self.db_path
-        )
+        stored_dict = self.stored(window_start, window_end)
+        webhooks_list = stored_dict["webhooks"]
         (recording_dir / "webhooks.jsonl").write_text(
             "".join(json.dumps(row, default=str) + "\n" for row in webhooks_list)
         )
@@ -244,14 +268,18 @@ class IncidentRecorder:
             window_end,
         )
 
+        incident_dict = {incident["id"]: incident for incident in stored_dict["incidents"]}
         incidents_list = [
-            incident
+            incident_dict[incident_id]
             for incident_id in agent_incident_ids
-            if (incident := get_incident(incident_id, db_path=self.db_path)) is not None
+            if incident_id in incident_dict
         ]
-        (recording_dir / "agent_incidents.json").write_text(
-            json.dumps(incidents_list, indent=2, default=str)
-        )
+        (recording_dir / "agent_incidents.json").write_text(json.dumps(incidents_list, indent=2))
+        calls_dict = {
+            incident_id: stored_dict["model_calls"].get(incident_id, [])
+            for incident_id in agent_incident_ids
+        }
+        (recording_dir / "model_calls.json").write_text(json.dumps(calls_dict, indent=2))
         (recording_dir / "manifest.json").write_text(entry.model_dump_json(indent=2))
 
         build_response = httpx.get(f"{self.prometheus_url}/api/v1/status/buildinfo", timeout=10)
@@ -269,6 +297,7 @@ class IncidentRecorder:
             "log_line_counts": line_counts,
             "webhook_count": len(webhooks_list),
             "live_timing": live_timing or {},
+            **(details or {}),
         }
         (recording_dir / "meta.json").write_text(json.dumps(meta_dict, indent=2))
         logger.info("recorded incident", extra={"incident_id": entry.incident_id})

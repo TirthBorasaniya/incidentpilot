@@ -8,11 +8,15 @@ a statement opens the step and marks the shared words.
 make inspect                          # the four example runs
 make inspect RUNS="one.json two.json" # your own run files
 make inspect INCIDENT=<id>            # an incident of the agent, from data/agent/incidents.db
+make inspect RECORDED=1               # the incidents that `make record` saved
 ```
 
 Each command writes `.tmp/inspector.html`. For run files, `make` and `uv` are not needed:
 `PYTHONPATH=src python3 scripts/inspect_run.py one.json two.json` uses only the standard library
 of Python 3.11 or newer.
+
+For a [recorded incident](evaluation.md#recording), the injected fault is known, so the page also
+says whether the diagnosis matches it.
 
 ## Labels
 

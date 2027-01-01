@@ -34,7 +34,7 @@ if __name__ == "__main__":
 
     live_dict = load_config("eval/live.yaml")
     catalog_dict = load_fault_catalog()
-    harness = build_harness(o_record=False)
+    harness = build_harness()
     rows_list = []
 
     for fault_id, fault_dict in catalog_dict["faults"].items():

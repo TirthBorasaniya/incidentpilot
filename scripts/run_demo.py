@@ -20,4 +20,4 @@ if __name__ == "__main__":
         help="approve through the admin endpoint instead of waiting for a click in Slack",
     )
     args = parser.parse_args()
-    run_demo(build_harness(o_record=False), args.fault, args.auto_approve)
+    run_demo(build_harness(), args.fault, args.auto_approve)

@@ -1,0 +1,53 @@
+# a recording of incidents; scripts/run_live_incidents.py layers it over docker-compose.yml and
+# compose.sandbox.yml and fills in the variables. The project has a name of its own, so it shares no
+# container and no volume with a stack that `make up` or `make sandbox-up` started. Neither pushgateway,
+# grafana nor the executor is started: a recording rejects every proposal and has nothing to execute.
+
+services:
+  prometheus:
+    container_name: incidentpilot-recording-prometheus
+
+  alertmanager:
+    container_name: incidentpilot-recording-alertmanager
+
+  qdrant:
+    container_name: incidentpilot-recording-qdrant
+
+  fault-injector:
+    environment:
+      COMPOSE_PROJECT_NAME: incidentpilot-recording
+
+  retrain-job:
+    environment:
+      RETRAIN_INTERVAL_SECONDS: "300"
+
+  executor:
+    env_file: !reset []
+
+  incidentpilot:
+    container_name: incidentpilot-recording-agent
+    # every setting is given here, so a value left over in .env cannot change a recording
+    env_file: !reset []
+    environment:
+      GROQ_API_KEY: ${GROQ_API_KEY}
+      GROQ_BASE_URL: ${GROQ_BASE_URL}
+      WEBHOOK_TOKEN: ${WEBHOOK_TOKEN}
+      ADMIN_TOKEN: ${ADMIN_TOKEN}
+      PROMETHEUS_URL: http://prometheus:9090
+      QDRANT_URL: http://qdrant:6333
+      # inside the container, because SQLite's write-ahead log needs shared memory, which a folder
+      # shared with a Mac does not give. The recorder asks the API for what it needs
+      DB_PATH: /app/recording/incidents.db
+      CHECKPOINT_DB_PATH: /app/recording/checkpoints.db
+
+  # answers in place of the model during a rehearsal
+  model-stand-in:
+    image: incidentpilot-sandbox:local
+    command: ["python", "-m", "sandbox.model_stand_in.app"]
+    profiles: [rehearsal]
+    networks: [incidentpilot-net]
+    restart: unless-stopped
+
+secrets:
+  webhook_token:
+    file: ./data/recording/webhook_token

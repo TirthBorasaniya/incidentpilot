@@ -92,7 +92,7 @@ def run_recovery(config_path: str = "eval/e2.yaml") -> Path:
     config_dict = load_config(config_path)
     catalog_dict = load_fault_catalog()["faults"]
     # E1 recordings of the same held-out ids must stay rejection-only, so E2 does not record
-    harness = build_harness(o_record=False)
+    harness = build_harness()
     planned_list = [
         planned
         for planned in planned_incidents(config_dict["backend"], config_dict["split"])

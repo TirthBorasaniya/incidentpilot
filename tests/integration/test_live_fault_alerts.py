@@ -18,7 +18,7 @@ def test_fault_fires_expected_alerts(live_config, fault_id):
     catalog_dict = load_fault_catalog()["faults"][fault_id]
     magnitude = catalog_dict["magnitude"]
     value = magnitude["choices"][0] if magnitude["kind"] == "choice" else magnitude["max"]
-    harness = build_harness(o_record=False)
+    harness = build_harness()
     harness.clear()
     assert harness.wait_until_quiet(), "sandbox did not return to quiet before injection"
 

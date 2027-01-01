@@ -1,6 +1,7 @@
 """Tests of reading the current agent's incidents: the agent runs with a scripted model, stores its
 incident as in production, and the inspector reads it back."""
 
+import copy
 import json
 import re
 import subprocess
@@ -110,7 +111,9 @@ def prometheus(request: httpx.Request) -> httpx.Response:
 
 def investigate(folder: Path, replies: dict | None = None) -> Path:
     """Let the agent handle one alert and return its database."""
-    deps = make_deps(folder, replies or REPLIES_DICT, ["model-rollback", "redis-down"])
+    # a copy, because an answered list of replies is shorter afterwards
+    replies = copy.deepcopy(replies or REPLIES_DICT)
+    deps = make_deps(folder, replies, ["model-rollback", "redis-down"])
     deps.tool_context.prometheus_http = httpx.Client(transport=httpx.MockTransport(prometheus))
     (folder / "logs" / "model-server.jsonl").write_text(json.dumps(LOG_LINE) + "\n")
     init_db(deps.db_path)

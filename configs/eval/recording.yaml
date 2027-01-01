@@ -1,0 +1,33 @@
+version: 1
+
+# ten incidents of the development split, chosen before any run: the first of every fault that is planned
+# without an unrelated alert, and a second one of F1 and F5. These two raise the same alert, so there the
+# alert's name does not give the cause away. An unrelated alert opens an incident of its own, which costs
+# as many model requests as the fault's
+incidents:
+  - compose-dev-F1-00
+  - compose-dev-F2-00
+  - compose-dev-F3-00
+  - compose-dev-F4-00
+  - compose-dev-F5-00
+  - compose-dev-F6-00
+  - compose-dev-F7-00
+  - compose-dev-F8-01
+  - compose-dev-F1-01
+  - compose-dev-F5-01
+
+# what the machine has to offer
+docker_memory_gb: 4
+free_disk_gb: 10
+ports: [6333, 8000, 8090, 9090, 9093]
+
+start_timeout_seconds: 600
+attempts_per_incident: 2
+
+# six requests per incident, and some for repaired replies and for alerts that follow from a fault.
+# Only used to say whether the requests of a day are enough
+requests_per_incident: 8
+# when the requests of a day are used up, they come back over the day. The next attempt waits at least
+# until a tenth is back, which is enough for one incident
+limit_wait_seconds: 8640
+max_limit_waits: 10

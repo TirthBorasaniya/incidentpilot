@@ -71,7 +71,7 @@ def firing_alert(harness, alert_name: str, timeout_seconds: float) -> dict | Non
 def test_f3_diagnose_approve_restart_verify(live_config, tmp_path):
     if not os.environ.get("GROQ_API_KEY"):
         pytest.skip("GROQ_API_KEY is not set")
-    harness = build_harness(o_record=False)
+    harness = build_harness()
     harness.clear()
     assert harness.wait_until_quiet()
     harness.http.post(

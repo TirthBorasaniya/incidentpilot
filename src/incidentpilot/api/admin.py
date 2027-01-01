@@ -1,5 +1,6 @@
 """Admin endpoints. The approval endpoint calls the same resume path as the Slack handler,
-so the evaluation harness exercises the production approval flow."""
+so the evaluation harness exercises the production approval flow. The record endpoint gives the
+recorder what the agent stored, so that only the agent's own process opens its database."""
 
 import hmac
 import threading
@@ -7,7 +8,12 @@ import threading
 from fastapi import APIRouter, Header, HTTPException, Request
 from pydantic import BaseModel
 
-from incidentpilot.common.audit import get_incident
+from incidentpilot.common.audit import (
+    get_incident,
+    list_incidents,
+    list_webhooks,
+    read_model_calls,
+)
 from incidentpilot.common.settings import get_settings, secret_value
 from incidentpilot.common.status import AWAITING_APPROVAL
 from incidentpilot.graph.approvals import ApprovalError
@@ -53,3 +59,22 @@ def decide(
 
     threading.Thread(target=job, daemon=True).start()
     return {"incident_id": incident_id, "decision": request_body.decision, "accepted": True}
+
+
+@router.get("/record")
+def record(start: str, end: str, x_admin_token: str | None = Header(default=None)):
+    """Return the webhooks that arrived between two ISO times, the incidents that they opened, and
+    the model calls of each incident."""
+    require_admin_token(x_admin_token)
+    incidents_list = [
+        incident
+        for incident in list_incidents(since_iso=start)
+        if incident["first_alert_at"] <= end
+    ]
+    return {
+        "incidents": incidents_list,
+        "model_calls": {
+            incident["id"]: read_model_calls(incident["id"]) for incident in incidents_list
+        },
+        "webhooks": list_webhooks(start, end),
+    }
