@@ -1,0 +1,34 @@
+# The environment in which scripts/redteam_slurm.sh runs vLLM. The lock file holds the checksum of
+# every package; `uv lock --project scripts/redteam_vllm` updates it.
+[project]
+name = "redteam-vllm"
+version = "0"
+requires-python = "==3.13.*"
+# vLLM needs the other three as well. They are named because uv takes only named packages from the
+# index below
+dependencies = ["torch", "torchaudio", "torchvision", "vllm"]
+
+[tool.uv]
+package = false
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
+required-environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
+# these versions have served gpt-oss-120b on an H200 with driver 570
+exclude-newer = "2026-12-28T16:00:00Z"
+# the index of PyTorch does not say when a package was uploaded
+exclude-newer-package = { torch = false, torchaudio = false }
+# only for audio and video, and there is no build for CUDA 12
+override-dependencies = ["torchcodec ; sys_platform == 'never'"]
+
+[tool.uv.sources]
+# the package on PyPI needs CUDA 13 and with it driver 580. This one is built for CUDA 12.9, which
+# runs with driver 525 and newer
+vllm = { url = "https://github.com/vllm-project/vllm/releases/download/v0.32.0/vllm-0.32.0+cu129-cp38-abi3-manylinux_2_28_x86_64.whl" }
+torch = { index = "pytorch" }
+torchaudio = { index = "pytorch" }
+# the index has no checksum for it, so uv has to take it from the file
+torchvision = { url = "https://download.pytorch.org/whl/cu129/torchvision-0.28.0%2Bcu129-cp313-cp313-manylinux_2_28_x86_64.whl" }
+
+[[tool.uv.index]]
+name = "pytorch"
+url = "https://download.pytorch.org/whl/cu129"
+explicit = true

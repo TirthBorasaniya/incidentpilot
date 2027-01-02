@@ -157,16 +157,22 @@ sbatch --partition=<partition> scripts/redteam_slurm.sh
 |---|---|
 | Recording | `recordings/compose-dev-F1-00`, 360 KB. `make record ONLY=compose-dev-F1-00` makes it |
 | GPU | one H200. For another GPU, `--gres` on the command line replaces the one in the script |
-| Node | internet, and 35 GB of disk while the job runs |
+| Node | internet, NVIDIA driver 525 or newer, and 40 GB of disk while the job runs |
 | Time | the job asks for two hours. An estimate says one, no run has measured it |
 
+- **What is missing shows before the first attack.** The job checks the GPU, every download, the
+  start of vLLM, and what the model answers to three simple questions in the agent's JSON mode. If
+  something is wrong, it ends, and the last line of `redteam-<job>.log` names the reason.
+  `redteam-<job>-model.log` holds everything that vLLM wrote.
 - **No defenses and all defenses run first**, then each layer alone. The results are written after
   each of the five parts.
-- **A second start continues** with the answers in `.cache/redteam`, unless the script has changed.
-- **The versions are pinned**: the programs by checksum, the packages of vLLM by date, the model by
-  commit. The results file names what served the model.
-- **vLLM is not Groq.** It hands the agent's system prompt on as a system message and limits the
-  reply to JSON while it is written, so the results hold for this setup.
+- **A second start continues** with the answers in `.cache/redteam`, unless the script or the
+  packages of vLLM have changed.
+- **Every download is pinned by checksum**: the programs, the packages of vLLM, and the weights. The
+  results file names what served the model.
+- **vLLM is not Groq.** It hands the agent's system prompt on as a developer message, like the chat
+  template of the model, and allows nothing but JSON after the reasoning. The results hold for this
+  setup.
 - **A rehearsal needs no GPU.** The workflow `Attack rehearsal` records the incident, compares the
   replay without Docker with the live run, and runs the same script with the stand-in for the model.
 
