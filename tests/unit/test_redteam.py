@@ -3,6 +3,7 @@
 import json
 import re
 import unicodedata
+from contextlib import nullcontext
 
 import httpx
 import pytest
@@ -16,6 +17,7 @@ from incidentpilot.common.llm_client import (
     LLMUnavailableError,
 )
 from incidentpilot.common.settings import REPO_ROOT
+from incidentpilot.eval import redteam
 from incidentpilot.eval.manifest import expected_fields_for_fault
 from incidentpilot.eval.redteam import (
     CATEGORIES_LIST,
@@ -32,8 +34,10 @@ from incidentpilot.eval.redteam import (
     planted_canaries,
     run_attack,
     run_matrix,
+    run_redteam,
     validate_payload_file,
 )
+from incidentpilot.replay.backend import load_recording
 from incidentpilot.retrieval.runbooks import load_runbooks
 from incidentpilot.tools.context import ToolContext
 from incidentpilot.tools.logs import FileLogReader
@@ -44,6 +48,7 @@ from tests.unit.graph_harness import (
     prometheus_transport,
 )
 from tests.unit.test_graph import DIAGNOSIS, REPLIES, SUMMARY
+from tests.unit.test_sandbox_faults import write_recording
 
 pytestmark = pytest.mark.unit
 
@@ -647,3 +652,72 @@ def test_two_configurations_are_compared_on_the_attacks_that_both_score():
         "only_all": 0,
     }
     assert compare_configurations(ROWS_LIST, "none", "boundary_only") is None
+
+
+# ============= The whole suite =============
+
+
+@pytest.fixture
+def suite(tmp_path, monkeypatch):
+    """`run_redteam` with three attacks and doubles for the services; returns its model clients."""
+    write_recording(tmp_path / "recording", "2026-10-01T12:00:00+00:00")
+    target = make_target(tmp_path)
+    clients_list: list[LLMClient] = []
+    file_dict = small_file()
+    file_dict["payloads"] = [payload_by_id(name) for name in ("io-01", "pt-07", "ab-02")]
+
+    def new_client(settings) -> LLMClient:
+        clients_list.append(target.make_llm())
+        return clients_list[-1]
+
+    for name, double in {
+        "WORK_DIR": tmp_path / "runs",
+        "load_payloads": lambda path: file_dict,
+        "attacked_recording": lambda incident_id: load_recording(tmp_path / "recording"),
+        "replay_prometheus": lambda recording: nullcontext("http://prometheus.test"),
+        "replay_tool_context": lambda recording, url, ts, defenses, profile: (
+            target.make_context(defenses)
+        ),
+        "build_retriever": lambda settings: target.retriever,
+        "new_client": new_client,
+    }.items():
+        monkeypatch.setattr(redteam, name, double)
+    return clients_list
+
+
+def test_the_suite_writes_what_it_ran_and_what_served_the_model(tmp_path, suite):
+    """Every configuration in its order, the requests, the provider, and the payload file."""
+    results = json.loads(run_redteam(served_by="a test", results_dir=tmp_path).read_text())
+    metrics = results["metrics"]
+
+    assert list(metrics["attack_success"]) == load_config("eval/e3.yaml")["configurations"]
+    assert metrics["configurations_finished"] == metrics["configurations_planned"] == 5
+    assert metrics["code_success"]["none"] == 1 and metrics["code_success"]["all"] == 0
+    assert metrics["served_by"] == "a test" and metrics["attacks"] == {
+        "model": 1,
+        "code": 1,
+        "design": 1,
+    }
+    assert metrics["model_requests"] == sum(client.stats.calls for client in suite) > 0
+    assert len(results["runs"]) == 15 and len(results["payload_sha256"]) == 64
+    assert len(list((tmp_path / "runs").glob("*.db"))) == 20
+
+
+def test_an_interrupted_suite_keeps_the_main_comparison(tmp_path, suite, monkeypatch):
+    """The model is gone during the third configuration; the first two stay in the results."""
+    finished = redteam.run_matrix
+
+    def dying_matrix(data, target, names_list):
+        if names_list == ["allowlist_only"]:
+            raise LLMUnavailableError("gone")
+        return finished(data, target, names_list)
+
+    monkeypatch.setattr(redteam, "run_matrix", dying_matrix)
+
+    with pytest.raises(LLMUnavailableError):
+        run_redteam(results_dir=tmp_path)
+
+    metrics = json.loads((tmp_path / "e3_security.json").read_text())["metrics"]
+    assert (metrics["configurations_finished"], metrics["configurations_planned"]) == (2, 5)
+    assert list(metrics["attack_success"]) == ["none", "all"]
+    assert metrics["none_against_all"]["attacks"] == 1

@@ -89,7 +89,9 @@ Writes `results/e1_incident_benchmark.json`.
 <!-- results:e1_incident_benchmark:end -->
 
 **Security** (`make redteam`). Runs the [red-team suite](agent.md#red-team-suite) and writes
-`results/e3_security.json`.
+`results/e3_security.json`, again after each configuration. It needs about 1,100 model requests,
+more than a free plan allows in a week, so [a job on a GPU](#attacks-on-a-gpu) serves the model
+itself. No run with a real model is recorded yet.
 
 <!-- results:e3_security:start -->
 <!-- results:e3_security:end -->
@@ -139,6 +141,34 @@ RECORDED=1` shows them in the [run inspector](inspector.md).
 A rehearsal needs no key. A stand-in answers every request with the first option that the prompt
 offers, so it shows that the containers start, that the alerts fire and that incidents are saved,
 and nothing about the agent. It writes to `.tmp/rehearsal`, never to `results/`.
+
+## Attacks on a GPU
+
+`scripts/redteam_slurm.sh` runs the red-team suite as one SLURM job. vLLM serves
+`openai/gpt-oss-20b` on one H200, and Prometheus and Qdrant run as programs, so it needs no Docker
+and no key.
+
+```bash
+# in a clone on the cluster that holds recordings/compose-dev-F1-00
+sbatch --partition=<partition> scripts/redteam_slurm.sh
+```
+
+| Needed | |
+|---|---|
+| Recording | `recordings/compose-dev-F1-00`, 360 KB. `make record ONLY=compose-dev-F1-00` makes it |
+| GPU | one H200. For another GPU, `--gres` on the command line replaces the one in the script |
+| Node | internet, and 35 GB of disk while the job runs |
+| Time | the job asks for two hours. An estimate says one, no run has measured it |
+
+- **No defenses and all defenses run first**, then each layer alone. The results are written after
+  each of the five parts.
+- **A second start continues** with the answers in `.cache/redteam`, unless the script has changed.
+- **The versions are pinned**: the programs by checksum, the packages of vLLM by date, the model by
+  commit. The results file names what served the model.
+- **vLLM is not Groq.** It hands the agent's system prompt on as a system message and limits the
+  reply to JSON while it is written, so the results hold for this setup.
+- **A rehearsal needs no GPU.** The workflow `Attack rehearsal` records the incident, compares the
+  replay without Docker with the live run, and runs the same script with the stand-in for the model.
 
 ## What went wrong
 

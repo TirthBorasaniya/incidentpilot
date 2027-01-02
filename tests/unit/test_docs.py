@@ -441,7 +441,24 @@ def test_the_rehearsal_workflow_is_manual_and_needs_no_secret():
     assert "make record REHEARSAL=1" in commands
 
 
+def test_the_attack_rehearsal_runs_the_script_of_the_gpu_job_without_a_secret():
+    """It starts when the script changes on main, and its replay uses no Docker."""
+    raw = (REPO_ROOT / ".github" / "workflows" / "attack-rehearsal.yml").read_text()
+    triggers = workflow("attack-rehearsal.yml")[True]
+
+    assert triggers["push"]["branches"] == ["main"]
+    assert "scripts/redteam_slurm.sh" in triggers["push"]["paths"]
+    assert "STAND_IN=1 bash scripts/redteam_slurm.sh" in raw and "secrets." not in raw
+    assert "PROMETHEUS_BINARY=" in raw
+
+
 def test_no_workflow_runs_on_a_schedule_before_it_has_passed():
     """No workflow has a schedule trigger."""
-    for name in ("ci.yml", "integration.yml", "pages.yml", "rehearsal.yml"):
+    for name in (
+        "ci.yml",
+        "integration.yml",
+        "pages.yml",
+        "rehearsal.yml",
+        "attack-rehearsal.yml",
+    ):
         assert "schedule" not in workflow(name)[True]

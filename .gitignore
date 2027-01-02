@@ -70,4 +70,5 @@ Thumbs.db
 /logs/
 /mlruns/
 /recordings/
+/redteam-*.tar.gz
 /snapshots/
