@@ -1,12 +1,13 @@
-"""Replay backend: serves a recorded TSDB snapshot from a throwaway Prometheus container,
-pins every query to the incident's original evaluation time, reads the recorded log
-window, and runs remediation in dry-run mode."""
+"""Replay backend: serves a recorded TSDB snapshot from a throwaway Prometheus, in a container or as
+a program of this machine, pins every query to the incident's original evaluation time, reads the
+recorded log window, and runs remediation in dry-run mode."""
 
 import json
 import shutil
 import socket
+import subprocess
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -15,7 +16,7 @@ from pathlib import Path
 import httpx
 
 from incidentpilot.common.config import load_config
-from incidentpilot.common.settings import REPO_ROOT
+from incidentpilot.common.settings import REPO_ROOT, get_settings
 from incidentpilot.eval.manifest import FaultManifestEntry
 from incidentpilot.tools.context import DefenseConfig, ToolContext
 from incidentpilot.tools.logs import FileLogReader
@@ -25,6 +26,7 @@ from incidentpilot.tools.logs import FileLogReader
 REPLAY_WORK_DIR = REPO_ROOT / ".tmp" / "replay"
 EMPTY_PROMETHEUS_CONFIG = "global:\n  scrape_interval: 1h\n"
 READY_POLL_SECONDS = 0.5
+STOP_TIMEOUT_SECONDS = 5
 
 
 # ============= Recordings =============
@@ -129,10 +131,63 @@ def free_port() -> int:
         return probe.getsockname()[1]
 
 
+def snapshot_flags(config_path: str, data_dir: str) -> list[str]:
+    """One-line helper returning the Prometheus flags that serve a snapshot of any age."""
+    return [
+        f"--config.file={config_path}",
+        f"--storage.tsdb.path={data_dir}",
+        "--storage.tsdb.retention.time=100y",
+    ]
+
+
+def start_container(work_dir: Path, port: int, image: str, docker_client) -> Callable[[], None]:
+    """One-line helper starting Prometheus in a container; returns the function that stops it."""
+    import docker
+
+    container = (docker_client or docker.from_env()).containers.run(
+        image,
+        command=snapshot_flags("/etc/prometheus/prometheus.yml", "/prometheus"),
+        volumes={
+            str(work_dir / "data"): {"bind": "/prometheus", "mode": "rw"},
+            str(work_dir / "prometheus.yml"): {
+                "bind": "/etc/prometheus/prometheus.yml",
+                "mode": "ro",
+            },
+        },
+        ports={"9090/tcp": ("127.0.0.1", port)},
+        user="root",
+        detach=True,
+        remove=True,
+    )
+    return lambda: container.stop(timeout=STOP_TIMEOUT_SECONDS)
+
+
+def start_program(work_dir: Path, port: int, binary: Path) -> Callable[[], None]:
+    """One-line helper starting Prometheus as a program; returns the function that stops it."""
+    process = subprocess.Popen(
+        [
+            str(binary),
+            *snapshot_flags(str(work_dir / "prometheus.yml"), str(work_dir / "data")),
+            f"--web.listen-address=127.0.0.1:{port}",
+            "--log.level=warn",
+        ]
+    )
+
+    def stop() -> None:
+        process.terminate()
+        try:
+            process.wait(STOP_TIMEOUT_SECONDS)
+        except subprocess.TimeoutExpired:
+            process.kill()
+
+    return stop
+
+
 @contextmanager
 def replay_prometheus(recording: Recording, docker_client=None) -> Iterator[str]:
     """
-    Run Prometheus on a copy of the recorded snapshot and yield its URL.
+    Run Prometheus on a copy of the recorded snapshot and yield its URL. The program named by
+    `PROMETHEUS_BINARY` takes the place of a container where there is no Docker.
 
     Parameters
     ----------
@@ -146,10 +201,8 @@ def replay_prometheus(recording: Recording, docker_client=None) -> Iterator[str]
     prometheus_url : str
         Base URL of the replay Prometheus.
     """
-    import docker
-
     replay_config = load_config("replay.yaml")
-    client = docker_client or docker.from_env()
+    binary = get_settings().prometheus_binary
     work_dir = REPLAY_WORK_DIR / recording.entry.incident_id
     if work_dir.exists():
         shutil.rmtree(work_dir)
@@ -157,31 +210,17 @@ def replay_prometheus(recording: Recording, docker_client=None) -> Iterator[str]
     (work_dir / "prometheus.yml").write_text(EMPTY_PROMETHEUS_CONFIG)
     port = free_port()
 
-    container = client.containers.run(
-        replay_config["prometheus_image"],
-        command=[
-            "--config.file=/etc/prometheus/prometheus.yml",
-            "--storage.tsdb.path=/prometheus",
-            "--storage.tsdb.retention.time=100y",
-        ],
-        volumes={
-            str(work_dir / "data"): {"bind": "/prometheus", "mode": "rw"},
-            str(work_dir / "prometheus.yml"): {
-                "bind": "/etc/prometheus/prometheus.yml",
-                "mode": "ro",
-            },
-        },
-        ports={"9090/tcp": ("127.0.0.1", port)},
-        user="root",
-        detach=True,
-        remove=True,
+    stop = (
+        start_program(work_dir, port, binary)
+        if binary is not None
+        else start_container(work_dir, port, replay_config["prometheus_image"], docker_client)
     )
     prometheus_url = f"http://127.0.0.1:{port}"
     try:
         wait_until_ready(prometheus_url, replay_config["replay_startup_timeout_seconds"])
         yield prometheus_url
     finally:
-        container.stop(timeout=5)
+        stop()
         shutil.rmtree(work_dir, ignore_errors=True)
 
 

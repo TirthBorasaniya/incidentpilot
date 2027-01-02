@@ -253,7 +253,8 @@ Every live incident can be recorded once and replayed. The recorder saves a
 Prometheus TSDB snapshot, the raw webhook payloads, the log lines of the
 incident window, and the manifest entry under `recordings/{incident_id}/`. The
 replay backend starts Prometheus on the snapshot and pins every PromQL query to
-the incident's original timestamps, so a query returns what it returned live.
+the incident's original timestamps, so a query returns what it returned live. It starts a
+container, or the program that `PROMETHEUS_BINARY` names.
 Remediation tools run in dry-run mode during replay.
 
 ## Security: a finding from auditing my own agent

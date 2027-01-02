@@ -1,6 +1,7 @@
 version: 1
 
-# must match the live Prometheus image so recorded blocks are read identically
+# must match the live Prometheus image so recorded blocks are read identically; a program named by
+# PROMETHEUS_BINARY needs the same version
 prometheus_image: prom/prometheus:v2.54.1
 prometheus_container: prometheus
 recordings_dir: recordings

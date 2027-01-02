@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     # ============= Backends =============
     profile: str = Field(default="sandbox", description="pushgateway or sandbox")
     prometheus_url: str = "http://localhost:9090"
+    prometheus_binary: Path | None = Field(
+        default=None, description="Program that replays a recording; a container when unset."
+    )
     qdrant_url: str = "http://localhost:6333"
     qdrant_collection: str = "runbooks"
     log_dir: Path = Path("/var/log/sandbox")

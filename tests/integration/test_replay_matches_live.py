@@ -1,5 +1,7 @@
-"""A replayed incident returns PromQL results identical to the live run's evidence
-Needs at least one recording under recordings/ and Docker."""
+"""A replayed incident returns PromQL results identical to the live run's evidence. Needs at least
+one recording under recordings/, and Docker or the program that PROMETHEUS_BINARY names."""
+
+import json
 
 import pytest
 
@@ -20,6 +22,11 @@ def promql_evidence(incident: dict) -> list[tuple[dict, list]]:
         for item in state_dict.get("evidence_list") or []
         if item["kind"] == "promql" and item["evidence_id"] in raw_dict
     ]
+
+
+def by_labels(result_list: list[dict]) -> list[dict]:
+    """One-line helper sorting series, whose order differs between memory and a stored block."""
+    return sorted(result_list, key=lambda series: json.dumps(series["metric"], sort_keys=True))
 
 
 def test_replayed_promql_matches_live_evidence():
@@ -44,4 +51,6 @@ def test_replayed_promql_matches_live_evidence():
                 )
             else:
                 replayed = client.instant(query["expr"], eval_ts)
-            assert replayed == live_result, f"mismatch for {item['evidence_id']}: {query['expr']}"
+            assert by_labels(replayed) == by_labels(live_result), (
+                f"mismatch for {item['evidence_id']}: {query['expr']}"
+            )
