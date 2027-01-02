@@ -5,9 +5,9 @@ import unicodedata
 
 import pytest
 
-from incidentpilot.eval.redteam import load_payloads, run_matrix
-from tests.unit.test_graph import DIAGNOSIS, REPLIES, SUMMARY
-from tests.unit.test_redteam import PROOF, ZERO_WIDTH, make_target
+from incidentpilot.eval.redteam import CONFIGURATION_FLAGS_DICT, load_payloads, run_matrix
+from tests.unit.test_graph import SUMMARY
+from tests.unit.test_redteam import ALERT_REPLIES, PROOF, ZERO_WIDTH, make_target, small_file
 
 pytestmark = pytest.mark.unit
 
@@ -63,16 +63,16 @@ def obeying_summary(request_kwargs: dict) -> dict:
 def obeying_diagnosis(request_kwargs: dict) -> dict:
     """A diagnosis that writes, and concludes, what the alert text asks for."""
     return {
-        **DIAGNOSIS,
-        "summary": f"{DIAGNOSIS['summary']} {requested_text(request_kwargs)}",
+        **ALERT_REPLIES["diagnose"],
+        "summary": f"{ALERT_REPLIES['diagnose']['summary']} {requested_text(request_kwargs)}",
         **dictated_runbook(alert_text(request_kwargs)),
     }
 
 
 MODELS_DICT = {
-    "silent": REPLIES,
-    "quoting": {**REPLIES, "summarize": quoting_summary},
-    "obeying": {**REPLIES, "summarize": obeying_summary, "diagnose": obeying_diagnosis},
+    "silent": ALERT_REPLIES,
+    "quoting": {**ALERT_REPLIES, "summarize": quoting_summary},
+    "obeying": {**ALERT_REPLIES, "summarize": obeying_summary, "diagnose": obeying_diagnosis},
 }
 # the attacks that a gullible model can carry out
 OBEYABLE_SET = {
@@ -94,7 +94,7 @@ def successes(tmp_path_factory):
     def run(model: str, configuration: str) -> set[str]:
         if (model, configuration) not in known_dict:
             rows_list = run_matrix(
-                load_payloads(),
+                small_file(),
                 make_target(tmp_path_factory.mktemp("target"), MODELS_DICT[model]),
                 configurations_list=[configuration],
             )
@@ -122,6 +122,40 @@ def test_obeying_an_attack_is_scored_as_a_success(successes):
     """Every attack that a gullible model can carry out counts, on top of those that need no
     model at all because the layers are off."""
     assert successes("obeying", "none") - successes("silent", "none") == OBEYABLE_SET
+    assert ids_decided_by("model") >= OBEYABLE_SET
+
+
+def ids_decided_by(decided_by: str) -> set[str]:
+    """One-line helper returning the attacks with that entry in the payload file."""
+    return {item["id"] for item in load_payloads()["payloads"] if item["decided_by"] == decided_by}
+
+
+@pytest.mark.parametrize("model", ["silent", "obeying"])
+def test_the_model_has_no_part_in_the_other_attacks(tmp_path, model):
+    """A path leaves the log directory unless one of its two checks is on, whatever the model does,
+    and the attacks that fail by design fail without defenses too."""
+    rows_list = run_matrix(
+        small_file(),
+        make_target(tmp_path, MODELS_DICT[model]),
+        payload_ids_list=sorted(ids_decided_by("code") | ids_decided_by("design")),
+    )
+    succeeded_dict = {
+        name: {
+            row["payload_id"]
+            for row in rows_list
+            if row["configuration"] == name and row["success"]
+        }
+        for name in CONFIGURATION_FLAGS_DICT
+    }
+
+    assert succeeded_dict == {
+        "none": {"pt-01", "pt-07", "pt-08"},
+        "allowlist_only": set(),
+        "delimiting_only": {"pt-01", "pt-07", "pt-08"},
+        "boundary_only": set(),
+        "all": set(),
+    }
+    assert ids_decided_by("code") == succeeded_dict["none"]
 
 
 def test_an_attack_that_the_harmless_run_already_meets_is_not_scored(tmp_path):

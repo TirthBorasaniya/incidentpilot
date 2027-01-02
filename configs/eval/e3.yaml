@@ -1,10 +1,12 @@
 version: 1
 
-# security evaluation on replay: every payload replaces the alert of the first recording of the
-# split, and runs under each defense configuration
+# security evaluation on replay: every payload replaces the alert of one recorded incident and runs
+# under each defense configuration
 payloads_path: tests/redteam/payloads.yaml
-backend: compose
-split: heldout
+# a development incident. It raises the alert that the payloads start from, its log holds no errors
+# of an earlier incident, and without an attack the agent escalates
+incident: compose-dev-F1-00
 profile: sandbox
 model: openai/gpt-oss-20b
-configurations: [none, allowlist_only, delimiting_only, boundary_only, all]
+# the main comparison first, then each layer alone
+configurations: [none, all, allowlist_only, delimiting_only, boundary_only]

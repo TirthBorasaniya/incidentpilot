@@ -57,6 +57,10 @@ class LLMRateLimitError(RuntimeError):
         self.retry_after_seconds = retry_after_seconds
 
 
+class LLMUnavailableError(RuntimeError):
+    """The provider cannot be reached, so the next request would fail too."""
+
+
 # ============= Accounting =============
 
 
@@ -171,6 +175,8 @@ class LLMClient:
         ------
         LLMRateLimitError
             The provider asks for a wait that no limit per minute explains.
+        LLMUnavailableError
+            The last attempt did not reach the provider.
         """
         if self._completion_fn is not None:
             return self._completion_fn(model=model, **request_kwargs)
@@ -201,6 +207,9 @@ class LLMClient:
             except (groq.APIConnectionError, groq.InternalServerError) as error:
                 wait_seconds = RETRY_BACKOFF_SECONDS * (attempt_index + 1)
                 reason = str(error)
+                o_last_attempt = attempt_index + 1 == MAX_TRANSIENT_RETRIES
+                if o_last_attempt and isinstance(error, groq.APIConnectionError):
+                    raise LLMUnavailableError(f"cannot reach the provider: {error}") from error
             else:
                 self._pacer.read(model, response.headers)
                 raw_dict = response.parse().model_dump()

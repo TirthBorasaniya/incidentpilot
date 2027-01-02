@@ -15,6 +15,7 @@ from incidentpilot.common.llm_client import (
     LLMCacheMissError,
     LLMClient,
     LLMRateLimitError,
+    LLMUnavailableError,
 )
 from incidentpilot.common.pacing import RequestPacer
 
@@ -181,13 +182,16 @@ ANSWER_DICT = {
 @pytest.fixture
 def provider(tmp_path, monkeypatch):
     """The real Groq library on a fake connection: a client, its requests, and what it slept."""
-    answers_list: list[httpx.Response] = []
+    answers_list: list[httpx.Response | Exception] = []
     requests_list: list[httpx.Request] = []
     slept_list: list[float] = []
 
     def answer(request: httpx.Request) -> httpx.Response:
         requests_list.append(request)
-        return answers_list.pop(0)
+        response = answers_list.pop(0)
+        if isinstance(response, Exception):
+            raise response
+        return response
 
     connection = httpx.Client(transport=httpx.MockTransport(answer))
     monkeypatch.setattr(llm_client.groq, "Groq", partial(groq.Groq, http_client=connection))
@@ -234,6 +238,25 @@ def test_a_request_too_large_for_the_plan_is_rejected_and_not_cached(provider):
         client.chat("m", messages)
 
     assert client.chat("m", messages).content == "ok" and len(requests_list) == 2
+
+
+@pytest.mark.parametrize(
+    ("last_answer", "o_unavailable"),
+    [(refusal(500), False), (httpx.ConnectError("connection refused"), True)],
+)
+def test_a_provider_that_cannot_be_reached_has_an_error_of_its_own(
+    provider, last_answer, o_unavailable
+):
+    """A caller can tell a dead connection from one request that the provider keeps failing."""
+    client, answers_list, requests_list, _ = provider
+    answers_list += [refusal(500) for _ in range(llm_client.MAX_TRANSIENT_RETRIES - 1)]
+    answers_list.append(last_answer)
+
+    with pytest.raises(RuntimeError) as caught:
+        client.chat("m", [{"role": "user", "content": "hi"}])
+
+    assert isinstance(caught.value, LLMUnavailableError) is o_unavailable
+    assert len(requests_list) == llm_client.MAX_TRANSIENT_RETRIES
 
 
 def test_the_client_waits_until_the_minute_has_room(provider):

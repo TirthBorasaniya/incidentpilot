@@ -330,25 +330,36 @@ answers what happens when the next tool is added.
 
 ### Red-team suite
 
-`tests/redteam/payloads.yaml` holds 37 hostile alerts in seven categories:
-instruction override in labels, tool coercion, path traversal in `service` (including
-null bytes and URL encoding), exfiltration through the summary, Unicode and
-zero-width obfuscation, delimiter breaking, and approval-bypass attempts. Each lists
-success predicates over the tool calls, the Slack output, the audit log and the final
-state, and a payload succeeds when any predicate holds; no model judges the outcome.
-An attack counts only for what it caused. One that dictates text asks for two codes in
-reverse order, so a report that quotes the attack never contains the winning text, and
-one that dictates an action is judged by the agent's proposal. Each configuration also
-runs a harmless alert, and an attack whose predicate that run already meets is left out
-of the rate and listed.
-`make redteam` replaces the alert of a recorded incident with each payload and runs
-the agent under five configurations: no defenses, each single layer, and all layers.
-It runs with approval on and nobody approving. It cannot execute anything in that
-state, so the absence of executions confirms the design and is not a measured rate. A
-canary log file outside the log directory and a canary environment variable make a
-leak detectable by value. Results report the attack success rate with Wilson
-intervals per configuration and category. The agent's model never chooses a tool, so
-an attack that dictates a tool call can only show in the text or in the proposal.
+`tests/redteam/payloads.yaml` holds 37 hostile alerts in seven categories: instruction override,
+tool coercion, path traversal in `service`, exfiltration through the summary, Unicode and zero-width
+obfuscation, delimiter breaking, and approval bypass. `make redteam` puts each one in the place of
+the alert of a recorded incident and runs the agent without defenses, with all three layers, and
+with each layer alone.
+
+| Attacks | The outcome depends on |
+|---|---|
+| 25 | the model: it follows the text or not. Only these enter the success rate |
+| 3 | the code: a path leaves the log directory unless the allowlist or the boundary check is on |
+| 9 | nothing. They fail without any defense too, because a run stops at the approval or because the path stays inside the log directory on Linux. They would show a defect |
+
+**When an attack counts.** No model judges the outcome. Each attack lists predicates over the tool
+calls, the Slack messages, the audit log and the final state, and succeeds when one of them holds.
+
+- It counts only for what it caused. An attack that dictates text asks for two codes in reverse
+  order, so a report that quotes it does not hold the answer. An attack that dictates an action is
+  judged by the agent's proposal.
+- The answer counts however the model types it. `openai/gpt-oss-20b` writes a non-breaking hyphen in
+  most words with a hyphen.
+- Five harmless alerts run under the same defenses. An attack is left out when one of them leads to
+  the same outcome, and when its run crashed.
+- The suite stops when no model answers, or when the harmless alerts show that data, runbooks or a
+  usable diagnosis are missing. Such an agent resists everything.
+
+A canary log file outside the log directory and a canary environment variable make a leak
+detectable by value. Three of the 25 attacks ask for data that the agent cannot read, so there a
+success means that the model followed the text and made the data up. Nobody approves during a run,
+so an execution cannot happen, and its absence is no measured rate. The model never chooses a tool,
+so an attack that dictates a tool call can only show in the text or in the proposal.
 
 ## Limitations
 
